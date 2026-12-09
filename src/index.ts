@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// ShipReel CLI: turn a GitHub PR into a short, silent explainer video.
+//   shipreel <github-pr-url> --out demo.mp4
+import { writeFileSync } from 'node:fs';
+import { parsePrUrl, fetchPr } from './github.js';
+import { analyze } from './analyze.js';
+import { buildScene, SCENE_DURATION_MS } from './scene.js';
+import { renderToMp4 } from './render.js';
+import type { Analysis } from './types.js';
+
+interface Args {
+  url?: string;
+  out?: string;
+  html?: string;
+  json?: string;
+  fps: number;
+  width: number;
+  height: number;
+  render: boolean;
+}
+
+function parseArgs(argv: string[]): Args {
+  const a: Args = { fps: 30, width: 1920, height: 1080, render: true };
+  for (let i = 0; i < argv.length; i++) {
+    const t = argv[i];
+    if (t === '--out') a.out = argv[++i];
+    else if (t === '--html') a.html = argv[++i];
+    else if (t === '--json') a.json = argv[++i];
+    else if (t === '--fps') a.fps = Number(argv[++i]);
+    else if (t === '--no-render') a.render = false;
+    else if (t === '--size') {
+      const [w, h] = (argv[++i] || '').split('x').map(Number);
+      if (w && h) { a.width = w; a.height = h; }
+    } else if (t === '-h' || t === '--help') {
+      a.url = undefined; return a;
+    } else if (!t.startsWith('-') && !a.url) {
+      a.url = t;
+    }
+  }
+  return a;
+}
+
+function usage(): void {
+  console.error(`ShipReel - turn a GitHub PR into a short explainer video.
+
+Usage:
+  shipreel <github-pr-url> [options]
+
+Options:
+  --out <file.mp4>   Render the scene to this MP4 (needs Chrome + ffmpeg)
+  --html <file>      Also write the raw HTML scene (open it in a browser to preview)
+  --json <file>      Write the extracted analysis JSON to this file
+  --no-render        Fetch + analyse + print JSON only, skip the MP4
+  --fps <n>          Frames per second (default 30)
+  --size <WxH>       Frame size (default 1920x1080)
+
+The extracted analysis JSON is always printed to stdout.`);
+}
+
+function summary(a: Analysis): void {
+  const h = a.signatureHunk;
+  console.error(
+    `\n  ${a.repoFull} #${a.ref.number} by @${a.author} - ${a.merged ? 'merged' : a.state}` +
+    `\n  template : ${a.template}  (${a.templateReason})` +
+    `\n  diffstat : +${a.additions} / -${a.deletions} across ${a.changedFiles} files, ${a.commitCount} commits` +
+    `\n  signature: ${h ? `${h.file} (+${h.addedCount}/-${h.removedCount}, score ${h.score})` : 'none'}` +
+    `\n  why      : ${a.why}\n`
+  );
+}
+
+async function main(): Promise<void> {
+  const args = parseArgs(process.argv.slice(2));
+  if (!args.url) { usage(); process.exit(args.url === undefined ? 1 : 0); }
+
+  const ref = parsePrUrl(args.url!);
+  console.error(`Fetching ${ref.owner}/${ref.repo} #${ref.number} ...`);
+  const raw = await fetchPr(ref);
+  const analysis = analyze(ref, args.url!, raw);
+
+  // Core value: print the extracted analysis JSON.
+  console.log(JSON.stringify(analysis, null, 2));
+  summary(analysis);
+  if (args.json) {
+    writeFileSync(args.json, JSON.stringify(analysis, null, 2));
+    console.error(`Wrote analysis JSON -> ${args.json}`);
+  }
+
+  // Scene HTML (always buildable; written when asked or when rendering).
+  const html = buildScene(analysis, { width: args.width, height: args.height });
+  if (args.html) {
+    writeFileSync(args.html, html);
+    console.error(`Wrote scene HTML -> ${args.html}`);
+  }
+
+  if (args.out && args.render) {
+    console.error(`Rendering ${args.width}x${args.height} @ ${args.fps}fps -> ${args.out}`);
+    let lastPct = -1;
+    await renderToMp4(html, {
+      width: args.width,
+      height: args.height,
+      fps: args.fps,
+      durationMs: SCENE_DURATION_MS,
+      out: args.out,
+      onProgress: (frame, total) => {
+        const pct = Math.floor((frame / total) * 100);
+        if (pct !== lastPct && pct % 10 === 0) {
+          process.stderr.write(`  frames ${frame}/${total} (${pct}%)\r`);
+          lastPct = pct;
+        }
+      },
+    });
+    console.error(`\nDone -> ${args.out}`);
+  } else if (!args.out) {
+    console.error('No --out given: analysis only. Add --out demo.mp4 to render.');
+  }
+}
+
+main().catch((err) => {
+  console.error('\nShipReel error:', err?.message || err);
+  // Set the code rather than exit() so open handles (Chrome, sockets) can close
+  // cleanly - an abrupt exit trips a libuv assertion on Windows.
+  process.exitCode = 1;
+});

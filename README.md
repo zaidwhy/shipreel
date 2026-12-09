@@ -1,0 +1,120 @@
+# ShipReel
+
+Turn a GitHub pull request into a short, silent explainer video - from the command line, in one pass.
+
+```
+shipreel https://github.com/sindresorhus/ky/pull/881 --out demo.mp4
+```
+
+No clone. No LLM. No voiceover. ShipReel reads the PR through the GitHub REST API, works out what the change *is* from its shape, fills a kinetic-type HTML scene, and renders it to MP4.
+
+## What it produces
+
+A ~20 second, 1080p, five-beat clip:
+
+1. **The WHAT** - the PR title as a plain sentence, with the real `owner/repo #N` and author chip.
+2. **The diffstat** - `+N / -N`, file count, commit count, and a language-coloured bar.
+3. **The signature hunk** - the single most representative change, shown before / after.
+4. **Key files** - up to six changed paths with per-file `+/-` counts.
+5. **The WHY** - the linked issue (`Closes #N`) or the first real line of the PR body.
+
+The scene is silent and caption-only by design. The template (accent colour + label) is chosen from the change shape: `feature`, `fix`, `refactor`, `docs`, or `release`.
+
+## Install
+
+```bash
+npm install
+npm run build
+```
+
+Requirements:
+- **Node 18+**
+- **ffmpeg** on `PATH` (for the MP4 step)
+- **Chrome / Chromium / Edge** installed (for the render step). ShipReel uses `puppeteer-core` and drives a browser you already have - it downloads nothing. Point it at a specific binary with `PUPPETEER_EXECUTABLE_PATH` if auto-detection misses.
+
+A GitHub token is optional. ShipReel uses `GITHUB_TOKEN` / `GH_TOKEN` if set, otherwise falls back to `gh auth token`, otherwise runs unauthenticated (fine for public PRs, just a lower rate limit).
+
+## Usage
+
+```bash
+# Full run: analyse + render the MP4
+node dist/index.js <pr-url> --out demo.mp4
+
+# Analyse only - prints the extracted JSON, no video (fast, no browser needed)
+node dist/index.js <pr-url> --no-render
+
+# Also drop the raw HTML scene (open it in a browser to preview the animation)
+node dist/index.js <pr-url> --out demo.mp4 --html scene.html
+
+# Save the analysis JSON to a file
+node dist/index.js <pr-url> --json out.json --no-render
+```
+
+| Option | Meaning |
+|---|---|
+| `--out <file.mp4>` | Render the scene to this MP4 |
+| `--html <file>` | Also write the raw HTML scene (self-contained, auto-plays in a browser) |
+| `--json <file>` | Write the extracted analysis JSON to a file |
+| `--no-render` | Fetch + analyse + print JSON only; skip the MP4 |
+| `--fps <n>` | Frames per second (default 30) |
+| `--size <WxH>` | Frame size (default `1920x1080`) |
+
+The full analysis JSON is always printed to stdout, so `--no-render` doubles as a "what did you extract?" inspector.
+
+## How it works
+
+```
+PR url
+  -> parse owner/repo/number
+  -> GitHub REST (Octokit, no clone):
+       GET /repos/{o}/{r}/pulls/{n}
+       GET /repos/{o}/{r}/pulls/{n}/files
+       GET /repos/{o}/{r}/pulls/{n}/commits
+  -> analyse:
+       title -> human sentence
+       diffstat + language bar (extension -> Linguist colour)
+       signature hunk (parse each file's unified-diff patch)
+       linked issue + first body line
+       template (rule-based)
+  -> build HTML scene (one template, five beats)
+  -> render (headless Chrome via puppeteer-core -> frames -> ffmpeg -> MP4)
+```
+
+**Signature hunk.** Each file from the `/files` endpoint carries a `patch` (a unified diff). ShipReel splits every patch into hunks and scores each by size, with a small bonus for hunks that are a real before/after edit (both `+` and `-` lines) rather than a pure insertion. The highest-scoring hunk across the whole PR becomes beat 3. See `src/diff.ts`.
+
+**Template selection (no LLM).** Rules, first match wins, in `src/template.ts`:
+- `release` - title or version manifest signals a version bump / changelog.
+- `docs` - 70%+ of changed files are documentation, or a `docs:` prefix.
+- `fix` - title/body describes a bug fix, or links a fixed issue.
+- `refactor` - title says refactor/rename/cleanup, or the change removes far more than it adds.
+- `feature` - title describes a new capability, or the change is net-additive (default).
+
+Every pick comes with a human-readable reason (printed in the run summary).
+
+**Rendering.** The HTML scene exposes `window.__seek(ms)`, so the renderer sets each frame's time deterministically, screenshots it, and pipes the PNG straight into ffmpeg - no intermediate frame files touch the disk. Open the `--html` output in any browser to watch the same scene auto-play.
+
+## Project layout
+
+```
+src/
+  index.ts      CLI + argument parsing
+  github.ts     Octokit fetch (3 endpoints, token resolution)
+  diff.ts       unified-diff parsing + signature-hunk scoring
+  analyze.ts    assemble the Analysis (sentence, why, languages, top files)
+  template.ts   rule-based template selection
+  lang.ts       extension -> language + colour
+  scene.ts      HTML scene builder + deterministic seek()
+  render.ts     puppeteer-core + ffmpeg -> MP4
+  types.ts      shared shapes
+```
+
+## Status
+
+Everything above runs end-to-end today, verified against real public PRs. The render path uses puppeteer + ffmpeg; HyperFrames is not required. See `STATUS.md` for the exact verified / not-verified breakdown.
+
+## Limitations
+
+- The `/files` endpoint omits the `patch` for binary files and very large diffs; when the signature hunk has no patch, beat 3 shows a graceful fallback.
+- Avatars are fetched over the network at render time; with no network the author chip simply shows the handle.
+- Cross-repo issue links (`owner/repo#N`) are not resolved; only same-repo `#N` references are detected.
+- The PR files list is capped at 300 files.
