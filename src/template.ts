@@ -45,6 +45,23 @@ export function pickTemplate(
   const additions = files.reduce((s, f) => s + f.additions, 0);
   const deletions = files.reduce((s, f) => s + f.deletions, 0);
 
+  // 0. An explicit conventional-commit type is the author's own label; it beats
+  // every wording heuristic below (a "refactor:" PR whose body says
+  // "closes #12" is still a refactor).
+  const PREFIX_KIND: Record<string, TemplateKind> = {
+    feat: 'feature', feature: 'feature',
+    fix: 'fix', bugfix: 'fix', hotfix: 'fix',
+    refactor: 'refactor', style: 'refactor', perf: 'refactor',
+    docs: 'docs',
+    release: 'release',
+  };
+  if (prefix && PREFIX_KIND[prefix]) {
+    return {
+      template: PREFIX_KIND[prefix],
+      reason: `conventional-commit type "${prefix}:" in the title`,
+    };
+  }
+
   // 1. Release / version bump.
   const touchesManifest = names.some((n) =>
     VERSION_MANIFESTS.includes(n.split('/').pop() || n)
@@ -76,7 +93,8 @@ export function pickTemplate(
     /\b(fix(e[sd])?|bug|hotfix|regression|crash|broken|patch(e[sd])?|resolve[sd]?|close[sd]? #)\b/.test(
       t
     ) ||
-    /\b(fixe?s?|closes?|resolves?)\s+#\d+/.test(b)
+    /\b(fixe?[sd]?|close[sd]?|resolve[sd]?):?\s+([\w.-]+\/[\w.-]+)?#\d+/.test(b) ||
+    /\b(fixe?[sd]?|close[sd]?|resolve[sd]?):?\s+https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+/.test(b)
   ) {
     return { template: 'fix', reason: 'title/body describes a bug fix' };
   }

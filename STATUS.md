@@ -17,6 +17,7 @@ All five templates were hit on real pull requests:
 | `feature` | sindresorhus/ky#874 |
 | `release` | darthjee/ward#251 |
 | `docs` | grAItools/project-blueprints#9 |
+| `refactor` | firetellcom/firetell-voice-ai-demo#1 (rendered to MP4 on 2026-12-13, 1920x1080, 20.0s) |
 
 The HTML scene (one template, five beats, self-contained) renders in headless Chrome, and the
 render step produced a real file: `demo.mp4`, h264, 1920x1080, 20.0s, 600 frames, ~571 KB, from
@@ -30,11 +31,22 @@ template logic, one HTML template that renders, and the render-to-MP4 step produ
 ## Known limitations (scoped out of v1, not bugs)
 
 Binary and very large files have no `patch` in the API response, so the signature hunk falls back
-gracefully when there is nothing to show. Only same-repo `#N` issue links are detected, not the
-`owner/repo#N` form. The files list is capped at 300. Avatars are fetched over the network at render
+gracefully when there is nothing to show. The files list is capped at 300. Avatars are fetched over the network at render
 time; without network the author chip shows just the handle.
 
 ## HyperFrames
 
 HyperFrames is available on this machine but is not required. The render step is puppeteer-core
 (driving a Chrome you already have) plus ffmpeg, which is self-contained and downloads nothing.
+
+## 2026-12-13 polish
+
+- Issue links: `#N`, `owner/repo#N` and full issue URLs are all detected; a same-repo URL collapses
+  to `#N`. Only a closing keyword (fixes/closes/resolves) prints "Closes"; a bare mention prints
+  "Refs", because a PR that only mentions an issue does not close it (v1 printed "Closes" for any
+  `#N` in the body). References inside HTML comments (PR templates) are ignored.
+- Template: an explicit conventional-commit type in the title (`refactor:`, `fix:`, ...) now wins
+  over body wording, so a `refactor:` PR whose body says "closes #12" stays a refactor.
+- Tests: `npm test` builds and runs 10 offline tests (issue links, why line, template choice,
+  title sentence, signature hunk). No network needed.
+- Not decided: license and whether to publish on github.com/zaidwhy (Zaid's call).

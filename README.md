@@ -16,7 +16,7 @@ A ~20 second, 1080p, five-beat clip:
 2. **The diffstat** - `+N / -N`, file count, commit count, and a language-coloured bar.
 3. **The signature hunk** - the single most representative change, shown before / after.
 4. **Key files** - up to six changed paths with per-file `+/-` counts.
-5. **The WHY** - the linked issue (`Closes #N`) or the first real line of the PR body.
+5. **The WHY** - the linked issue (`Closes #N` when the body uses a closing keyword, `Refs #N` for a bare mention; `owner/repo#N` and issue URLs count too) or the first real line of the PR body.
 
 The scene is silent and caption-only by design. The template (accent colour + label) is chosen from the change shape: `feature`, `fix`, `refactor`, `docs`, or `release`.
 
@@ -25,6 +25,7 @@ The scene is silent and caption-only by design. The template (accent colour + la
 ```bash
 npm install
 npm run build
+npm test        # builds, then runs the offline tests
 ```
 
 Requirements:

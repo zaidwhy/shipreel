@@ -19,13 +19,38 @@ export function humanSentence(title: string): string {
   return s;
 }
 
-function linkedIssue(body: string): number | null {
-  const m = /\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s+#(\d+)/i.exec(
-    body || ''
-  );
-  if (m) return Number(m[1]);
-  const anyRef = /(?:^|\s)#(\d+)\b/.exec(body || '');
-  return anyRef ? Number(anyRef[1]) : null;
+// An issue reference in any of GitHub's three spellings: #12, owner/repo#12,
+// or a full issues/pull URL. Same-repo URLs collapse to #12.
+const ISSUE_REF =
+  '(?:https://github\\.com/([\\w.-]+)/([\\w.-]+)/(?:issues|pull)/(\\d+)|(?:([\\w.-]+)/([\\w.-]+))?#(\\d+))';
+const CLOSING = new RegExp(
+  `\\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):?\\s+${ISSUE_REF}`,
+  'i'
+);
+const MENTION = new RegExp(`(?:^|[\\s(])${ISSUE_REF}\\b`);
+
+function refText(m: RegExpExecArray, ref: PrRef): string {
+  const owner = m[1] ?? m[4];
+  const repo = m[2] ?? m[5];
+  const num = m[3] ?? m[6];
+  const sameRepo =
+    !owner ||
+    (owner.toLowerCase() === ref.owner.toLowerCase() &&
+      repo.toLowerCase() === ref.repo.toLowerCase());
+  return sameRepo ? `#${num}` : `${owner}/${repo}#${num}`;
+}
+
+// Only a closing keyword makes it "Closes"; a bare mention is "Refs", since
+// the PR may only discuss that issue.
+export function linkedIssue(
+  body: string,
+  ref: PrRef
+): { ref: string; closes: boolean } | null {
+  const text = (body || '').replace(/<!--[\s\S]*?-->/g, '');
+  const closing = CLOSING.exec(text);
+  if (closing) return { ref: refText(closing, ref), closes: true };
+  const mention = MENTION.exec(text);
+  return mention ? { ref: refText(mention, ref), closes: false } : null;
 }
 
 // First meaningful line of the PR body: skip headings, HTML comments,
@@ -87,14 +112,17 @@ export function analyze(ref: PrRef, url: string, raw: RawPr): Analysis {
   const topFiles = [...files]
     .sort((a, b) => b.changes - a.changes)
     .slice(0, 6);
-  const issue = linkedIssue(pr.body || '');
+  const issue = linkedIssue(pr.body || '', ref);
   const first = firstBodyLine(pr.body || '');
   // If the first body line is itself just the issue reference, don't repeat it.
   const firstIsRef =
     issue !== null &&
-    /^(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s+#\d+\.?$/i.test(first.trim());
+    new RegExp(
+      `^(?:(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?|see):?\\s+)?${ISSUE_REF}\\.?$`,
+      'i'
+    ).test(first.trim());
   const why = issue
-    ? `Closes #${issue}${first && !firstIsRef ? ` - ${first}` : ''}`
+    ? `${issue.closes ? 'Closes' : 'Refs'} ${issue.ref}${first && !firstIsRef ? ` - ${first}` : ''}`
     : first || 'No linked issue; see the PR description.';
   const pick = pickTemplate(pr.title || '', pr.body || '', files);
 
@@ -115,7 +143,7 @@ export function analyze(ref: PrRef, url: string, raw: RawPr): Analysis {
     languages: buildLanguages(files),
     signatureHunk: signatureHunk(files),
     topFiles,
-    linkedIssue: issue,
+    linkedIssue: issue?.ref ?? null,
     why,
     template: pick.template,
     templateReason: pick.reason,

@@ -58,7 +58,7 @@ export interface Analysis {
   // Beat 4: key files
   topFiles: ChangedFile[];
   // Beat 5: the WHY
-  linkedIssue: number | null;
+  linkedIssue: string | null; // "#12" in the same repo, else "owner/repo#12"
   why: string; // linked issue reference or first meaningful body line
   // template
   template: TemplateKind;
