@@ -14,8 +14,8 @@ A 20 second, five-beat clip (720p to 4K, see Quality):
 
 1. **The WHAT** - the PR title as a plain sentence, with the real `owner/repo #N` and author chip.
 2. **The diffstat** - `+N / -N`, file count, commit count, and a language-coloured bar.
-3. **The signature hunk** - the single most representative change, shown before / after, with changed lines highlighted and context dimmed.
-4. **Key files** - up to six changed paths with per-file `+/-` counts and a bar sized to each file's share.
+3. **The signature hunk** - the change that best explains the PR, shown before / after, with changed lines highlighted and context dimmed. Source code wins over tests and docs, lockfiles and generated files are skipped, and words from the PR title count (see "How the picks work").
+4. **Key files** - up to six changed paths that best explain the PR, led by the signature hunk's file, with per-file `+/-` counts and a bar sized to each file's share.
 5. **The WHY** - the linked issue (`Closes #N` when the body uses a closing keyword, `Refs #N` for a bare mention; `owner/repo#N` and issue URLs count too) or the first real line of the PR body.
 
 Words rise out of masks one at a time, each beat leaves in a blur dissolve as the next one
@@ -82,14 +82,26 @@ PR url
   -> analyse:
        title -> human sentence
        diffstat + language bar (extension -> Linguist colour)
-       signature hunk (parse each file's unified-diff patch)
+       signature hunk + key files (parse each patch, score by rules)
        linked issue + first body line
        template (rule-based)
   -> build HTML scene (one template, five beats)
   -> render (headless Chrome via puppeteer-core -> frames -> ffmpeg -> MP4)
 ```
 
-**Signature hunk.** Each file from the `/files` endpoint carries a `patch` (a unified diff). ShipReel splits every patch into hunks and scores each by size, with a small bonus for hunks that are a real before/after edit (both `+` and `-` lines) rather than a pure insertion. The highest-scoring hunk across the whole PR becomes beat 3. See `src/diff.ts`.
+**How the picks work (no LLM).** Each file from the `/files` endpoint carries a `patch` (a unified diff). ShipReel splits every patch into hunks and gives each a score, and the highest score across the PR becomes beat 3. The rules, in `src/diff.ts` and `src/classify.ts`:
+
+- **Skip noise.** Lockfiles, generated, vendored, minified, snapshot and binary files are never picked while anything else changed. A PR that only touches a lockfile still gets one.
+- **Source over tests and docs.** A hunk counts in full in source code, half in config, 0.3 in tests and 0.25 in docs. The weights are relative, so a tests-only or docs-only PR still shows its best test or doc hunk.
+- **Size, but not size alone.** Size is the square root of the changed lines, with a bonus for a real before/after edit, so a 30-line test insertion cannot drown a 6-line fix.
+- **Code, not comments.** Changed lines that are comments, doc prose, imports or lone braces count for a quarter.
+- **Match the title.** Each distinct word from the PR title found in the changed lines, the hunk's function context or the path adds 25%, up to three words. Change verbs like "fix" and "add" are ignored, `camelCase` and `snake_case` names are split, and plurals are folded ("bodies" matches `body`).
+- **API changes.** A changed function, class or type declaration, or an export, adds 30%.
+- **Deterministic.** Ties keep the earlier file and hunk, so the same PR always gives the same video.
+
+Key files start with the signature hunk's file. The rest are ranked by the same kind weights, the square root of their changes and title words in the path, and each pick lowers later files of the same kind (x0.8 each), so six test files cannot crowd out the source. Noise files only fill slots that nothing else can.
+
+`--no-render` prints the reasons for the pick (`because:`) and the key files, and the JSON carries them as `signatureHunk.signals`. On sindresorhus/ky#881 the old size-only rule picked a 30-line test in `test/browser.ts`; the rules now pick the 7-line `flush()` fix in `source/utils/body.ts` (`test/fixtures/ky-881.json`).
 
 **Template selection (no LLM).** Rules, first match wins, in `src/template.ts`:
 - `release` - title or version manifest signals a version bump / changelog.
@@ -187,7 +199,8 @@ src/
   index.ts      CLI + argument parsing
   github.ts     Octokit fetch (3 endpoints, token resolution)
   diff.ts       unified-diff parsing + signature-hunk scoring
-  analyze.ts    assemble the Analysis (sentence, why, languages, top files)
+  classify.ts   file kinds (source/test/docs/config/noise) + PR-title words
+  analyze.ts    assemble the Analysis (sentence, why, languages, key files)
   template.ts   rule-based template selection
   lang.ts       extension -> language + colour
   scene.ts      HTML scene builder + deterministic seek()

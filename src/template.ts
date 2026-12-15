@@ -1,23 +1,10 @@
 // Rule-based template selection. No LLM: just the change shape and wording.
 import type { ChangedFile, TemplateKind } from './types.js';
+import { isDocFile } from './classify.js';
 
 export interface TemplatePick {
   template: TemplateKind;
   reason: string;
-}
-
-function isDocFile(name: string): boolean {
-  const n = name.toLowerCase();
-  return (
-    n.endsWith('.md') ||
-    n.endsWith('.mdx') ||
-    n.endsWith('.rst') ||
-    n.endsWith('.txt') ||
-    n.startsWith('docs/') ||
-    n.includes('/docs/') ||
-    n === 'readme' ||
-    n.includes('changelog')
-  );
 }
 
 const VERSION_MANIFESTS = [

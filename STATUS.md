@@ -124,3 +124,15 @@ HyperFrames is available on this machine but is not required. The render step is
   and on it as an open PR; frames checked for each; CLI renders on ky#881 at standard quality
   (1920x1080, 600 frames, 20.0 s; 52 to 55 s each).
 - Not verified: light themes, max quality, a rendered vertical size.
+
+## 2026-12-15 smarter picks
+
+- The signature hunk and key files are now chosen by rules instead of size alone: noise files
+  (lock, generated, vendored, minified, snapshot) are skipped, source outweighs config, tests and
+  docs, comment and import lines count for a quarter, PR-title words and changed signatures add a
+  bonus, and key files lead with the signature file and mix kinds. Details in the README.
+- Verified: `npm test` 42/42 (15 new pick tests). On ky#881 (diff rebuilt offline from git into
+  `test/fixtures/ky-881.json`), the hunk moved from a 30-line test in `test/browser.ts` to the
+  `flush()` fix in `source/utils/body.ts`, and key files now lead with the two source files.
+- Not verified: an MP4 render with the new picks (no Chrome where this was built), and other live
+  PRs through the API (the fetch was rate-limited there).

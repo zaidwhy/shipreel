@@ -26,7 +26,8 @@ export interface Hunk {
   afterChanged: boolean[]; // per after line: added (true) or context (false)
   addedCount: number;
   removedCount: number;
-  score: number; // size + centrality weight used to pick the signature hunk
+  score: number; // weight used to pick the signature hunk (see diff.ts scoreHunk)
+  signals?: string[]; // plain-words reasons behind the score, for the JSON inspector
 }
 
 export type TemplateKind = 'feature' | 'fix' | 'refactor' | 'docs' | 'release';

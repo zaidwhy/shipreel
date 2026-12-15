@@ -95,6 +95,8 @@ function summary(a: Analysis): void {
     `\n  template : ${a.template}  (${a.templateReason})` +
     `\n  diffstat : +${a.additions} / -${a.deletions} across ${a.changedFiles} files, ${a.commitCount} commits` +
     `\n  signature: ${h ? `${h.file} (+${h.addedCount}/-${h.removedCount}, score ${h.score})` : 'none'}` +
+    (h?.signals?.length ? `\n  because  : ${h.signals.join('; ')}` : '') +
+    `\n  key files: ${a.topFiles.map((f) => f.filename).join(', ') || 'none'}` +
     `\n  why      : ${a.why}\n`
   );
 }
