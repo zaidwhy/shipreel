@@ -1,4 +1,10 @@
 {
+  "ref": {
+    "owner": "sindresorhus",
+    "repo": "ky",
+    "number": 881
+  },
+  "url": "https://github.com/sindresorhus/ky/pull/881",
   "pr": {
     "title": "Fix progress callbacks for empty request and response bodies",
     "body": "Fixes #878",
@@ -54,5 +60,6 @@
       "patch": "@@ -4,6 +4,29 @@ import {createLargeBlob} from './helpers/create-large-file.js';\n import {createHttpTestServer} from './helpers/create-http-test-server.js';\n import {parseRawBody, parseJsonBody} from './helpers/parse-body.js';\n \n+test('empty request body completes upload progress', async t => {\n+\tconst server = await createHttpTestServer(t, {bodyParser: false});\n+\tserver.post('/', async (request, response) => {\n+\t\tresponse.json({body: await parseRawBody(request)});\n+\t});\n+\n+\tconst progressEvents: Array<{progress: Progress; chunk: Uint8Array}> = [];\n+\tconst response = await ky\n+\t\t.post(server.url, {\n+\t\t\tbody: '',\n+\t\t\tonUploadProgress(progress, chunk) {\n+\t\t\t\tprogressEvents.push({progress, chunk});\n+\t\t\t},\n+\t\t})\n+\t\t.json<{body: string}>();\n+\n+\tt.is(response.body, '');\n+\tt.deepEqual(progressEvents, [{\n+\t\tprogress: {percent: 1, totalBytes: 0, transferredBytes: 0},\n+\t\tchunk: new Uint8Array(),\n+\t}]);\n+});\n+\n test('POST JSON with upload progress', async t => {\n \tconst server = await createHttpTestServer(t, {bodyParser: false});\n \tserver.post('/', async (request, response) => {\n@@ -517,6 +540,26 @@ test('ReadableStream upload emits stable non-final progress and completes once',\n \tt.is(finalProgress.transferredBytes, response.receivedBytes);\n });\n \n+test('empty response body completes download progress', async t => {\n+\tconst server = await createHttpTestServer(t);\n+\tserver.get('/', (_request, response) => {\n+\t\tresponse.header('content-length', '0').end();\n+\t});\n+\n+\tconst progressEvents: Array<{progress: Progress; chunk: Uint8Array}> = [];\n+\tconst responseText = await ky(server.url, {\n+\t\tonDownloadProgress(progress, chunk) {\n+\t\t\tprogressEvents.push({progress, chunk});\n+\t\t},\n+\t}).text();\n+\n+\tt.is(responseText, '');\n+\tt.deepEqual(progressEvents, [{\n+\t\tprogress: {percent: 1, totalBytes: 0, transferredBytes: 0},\n+\t\tchunk: new Uint8Array(),\n+\t}]);\n+});\n+\n test('onDownloadProgress cancels original response body', async t => {\n \tlet originalResponse: Response | undefined;\n \tlet didReportProgress = false;"
     }
   ],
-  "commitCount": 5
+  "commitCount": 5,
+  "issueTitle": "`onDownloadProgress` never emits `percent: 1` for empty response bodies"
 }

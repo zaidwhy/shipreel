@@ -40,6 +40,7 @@ export interface RawPr {
   pr: any;
   files: ChangedFile[];
   commitCount: number;
+  issueTitle?: string | null; // title of the issue the PR links, when fetched
 }
 
 function client(): Octokit {
@@ -104,4 +105,16 @@ export async function fetchPr(ref: PrRef): Promise<RawPr> {
   });
 
   return { pr, files, commitCount: commits.length };
+}
+
+// The title of one issue, for the WHY beat. A missing, private or
+// rate-limited issue gives null instead of stopping the run.
+export async function fetchIssueTitle(owner: string, repo: string, number: number): Promise<string | null> {
+  try {
+    // GET /repos/{o}/{r}/issues/{n}
+    const { data } = await client().issues.get({ owner, repo, issue_number: number });
+    return typeof data.title === 'string' && data.title.trim() ? data.title.trim() : null;
+  } catch {
+    return null;
+  }
 }
