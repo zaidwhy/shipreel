@@ -126,3 +126,18 @@ HyperFrames is available on this machine but is not required. The render step is
 - Not verified: an MP4 render with the chips (no Chrome where this was built), so their spacing on
   the size beat has only been checked in the HTML, not on screen; and the live issue fetch, which
   has only been type-checked (the API was rate-limited there).
+
+## 2026-12-15 steering, sharing and batch runs
+
+- `--ignore`, `--focus` and `--hunk`, plus `ignore` / `focus` in `.shipreel.json`. Checked on
+  ky#881 from saved data: ignoring `source/utils/**` moves the pick to `test/browser.ts`;
+  `--hunk stream.ts:2` shows the second hunk of `test/stream.ts`; typos and ambiguous names
+  are errors. Glob matching avoids RegExp, so a hostile pattern in a repo file stays fast (tested).
+- `--post` (plain-text post) and `--captions` (.vtt or .srt, one cue per beat on the scene's own
+  beat cuts). Both written and checked for ky#881.
+- Several PRs in one run with `--out-dir`; one failure is reported and the rest carry on (tested
+  with one good and one missing saved file).
+- CLI polish: a flag with no value, an unknown option, or a bad `--fps` / `--size` now stops with
+  a clear message; `--help` exits 0; summary labels line up.
+- Not verified here: an MP4 render or a live GitHub fetch for this round, because this sandbox
+  has no Chrome and the GitHub API was rate-limited. Everything else ran offline; 69 of 69 tests pass.

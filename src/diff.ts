@@ -1,6 +1,7 @@
 // Parse unified diffs from the PR files endpoint and pick the "signature hunk".
 import type { ChangedFile, Hunk } from './types.js';
 import { fileKind, KIND_WEIGHT, titleMatches, titleWords, type FileKind } from './classify.js';
+import { matchesAny, parseHunkChoice, type PickOptions } from './steer.js';
 
 const HUNK_HEADER_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
@@ -203,23 +204,56 @@ function pickChanged(
   return { all, meaningful: kept };
 }
 
-// Every candidate hunk, best first (what --explain prints). Noise files only
-// take part when the PR changes nothing else; the sort is stable, so ties keep
-// the earlier file and hunk.
-export function rankHunks(files: ChangedFile[], title = ''): Hunk[] {
-  const real = files.filter((f) => fileKind(f.filename) !== 'noise' && f.patch);
-  const pool = real.length ? real : files;
+// Every candidate hunk, best first (what --explain prints). Ignored files
+// never take part; noise files only when the PR changes nothing else. Focus
+// paths count double. The sort is stable, so ties keep the earlier file and hunk.
+export function rankHunks(files: ChangedFile[], title = '', opts: PickOptions = {}): Hunk[] {
+  const usable = files.filter((f) => f.patch && !matchesAny(f.filename, opts.ignore));
+  const real = usable.filter((f) => fileKind(f.filename) !== 'noise');
+  const pool = real.length ? real : usable;
   const all: Hunk[] = [];
-  for (const f of pool) all.push(...parseHunks(f, title));
+  for (const f of pool) {
+    const focused = matchesAny(f.filename, opts.focus);
+    for (const h of parseHunks(f, title)) {
+      if (focused) {
+        h.score = Math.round(h.score * 2 * 1000) / 1000;
+        h.signals = [...(h.signals ?? []), 'in a focus path'];
+      }
+      all.push(h);
+    }
+  }
   return all.sort((a, b) => b.score - a.score);
 }
 
-// The single most representative hunk across every changed file. Lock,
-// generated, vendored, minified and snapshot files are only considered when
-// the PR changes nothing else. Ties keep the earlier file and hunk, so the
-// pick is deterministic.
-export function signatureHunk(files: ChangedFile[], title = ''): Hunk | null {
-  const best = rankHunks(files, title)[0];
+// The hunk named with --hunk "path" or "path:N". The path may be the full
+// name or a unique ending of it ("body.ts"). A name that matches nothing is
+// an error, so a typo never silently falls back to the rules.
+function chosenHunk(files: ChangedFile[], title: string, choice: string): Hunk {
+  const { file, index } = parseHunkChoice(choice);
+  const exact = files.filter((f) => f.filename === file);
+  const ends = exact.length ? exact : files.filter((f) => f.filename.endsWith(`/${file}`));
+  if (ends.length !== 1) {
+    const why = ends.length ? `matches ${ends.length} files (${ends.map((f) => f.filename).join(', ')})` : 'matches no changed file';
+    throw new Error(`--hunk ${choice} ${why}`);
+  }
+  const hunks = parseHunks(ends[0], title);
+  if (!hunks.length) throw new Error(`--hunk ${choice}: ${ends[0].filename} has no inline diff (binary or too large)`);
+  let h: Hunk;
+  if (index === null) {
+    h = [...hunks].sort((a, b) => b.score - a.score)[0];
+  } else {
+    if (index < 1 || index > hunks.length) {
+      throw new Error(`--hunk ${choice}: ${ends[0].filename} has ${hunks.length} hunk${hunks.length === 1 ? '' : 's'}`);
+    }
+    h = hunks[index - 1];
+  }
+  return { ...h, signals: [...(h.signals ?? []), 'chosen with --hunk'] };
+}
+
+// The single most representative hunk across every changed file, or the one
+// --hunk names. See rankHunks for what takes part.
+export function signatureHunk(files: ChangedFile[], title = '', opts: PickOptions = {}): Hunk | null {
+  const best = opts.hunk ? chosenHunk(files, title, opts.hunk) : rankHunks(files, title, opts)[0];
   if (!best) return null;
   // Trim the displayed context to keep the before/after readable on screen.
   const before = trimContext(best.before, best.beforeChanged);
