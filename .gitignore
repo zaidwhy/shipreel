@@ -3,3 +3,6 @@ dist/
 *.mp4
 scene.html
 *.log
+
+# local launch draft, not for publication
+LAUNCH-POST-DRAFT.md
