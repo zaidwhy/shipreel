@@ -181,3 +181,12 @@ HyperFrames is available on this machine but is not required. The render step is
   1080x1920, with no page errors.
 - Known: at 1080x1920 the films are letterboxed into a 16:9 band (fitted, not cropped), which is
   small on a phone.
+
+## 2026-12-16 films on a phone, and max quality
+
+- A tall frame (`--size 1080x1920`) fits the film into a band across the middle and fills the
+  space above with the repo and title and below with the numbers, files, state and reason
+  (`portraitBands` in `src/films/shell.ts`). Wide and square frames are unchanged.
+- Verified: `npm test` 82/82; frames of all seven films at 1080x1920; a CLI render of `city` at
+  1080x1920 (600 frames, 20.0 s, 61 s); a `--quality max` render of `pen` on ky#881 (3840x2160,
+  60 fps, 1200 frames, 20.0 s, 970 s, 144 MB) with a frame checked.

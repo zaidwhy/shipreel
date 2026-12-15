@@ -138,3 +138,14 @@ test('captions follow the film on screen, not the five-beat cuts', () => {
   const noPatch = captions(pr([file('big.bin', undefined, 3, 1)]), 'srt', 20000, 'depth');
   assert.doesNotMatch(noPatch, /no inline diff/);
 });
+
+test('a tall frame puts the PR in the bands above and below the film; a wide one has none', () => {
+  const a = pr([file('a.ts', '@@ -1,1 +1,1 @@\n-a()\n+b()')], 'fix: </b>handle empty bodies');
+  for (const style of FILMS) {
+    const tall = buildScene(a, { width: 1080, height: 1920, style });
+    assert.match(tall, /<div class="vband vtop">/, style);
+    assert.match(tall, /class="vtitle">[^<]*&lt;\/b&gt;handle empty bodies/, style);
+    assert.doesNotMatch(buildScene(a, { width: 1920, height: 1080, style }), /class="vband/, style);
+    assert.doesNotMatch(buildScene(a, { width: 1080, height: 1080, style }), /class="vband/, style);
+  }
+});

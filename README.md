@@ -205,7 +205,9 @@ itself, so the video could only be about this change:
 
 The films keep their own near-black and neon on the default theme. A brand theme's colours
 win key by key: any colour the theme sets replaces the film's, any it leaves alone keeps it.
-They are designed on a 1920x1080 stage and fitted, not cropped, into other `--size` values.
+They are designed on a 1920x1080 stage and fitted, not cropped, into other `--size` values. In a
+tall frame such as `--size 1080x1920` the film plays in a band across the middle, with the repo
+and title above it and the numbers and reason below, so the clip reads on a phone.
 
 `--style auto` picks a look from the repo name, so a repo keeps one identity across all its PRs
 while different repos look different. A repo can also pin its look with `"style"` in
