@@ -84,3 +84,18 @@ HyperFrames is available on this machine but is not required. The render step is
   All four are 20.0 s and tagged bt709.
 - `npm test` 23/23. Not verified: playback on a phone or in a social upload (re-encode may
   soften grain); motion blur is visible only as a slight softening of moving words.
+
+## 2026-12-15 styles
+
+- `--style cinematic|editorial|terminal|poster|auto`, and `"style"` in a theme file. Each look
+  has its own type, motion functions and beat transition; a per-PR seed varies light positions,
+  sweep directions and numeral placement. `auto` hashes the repo name (eight sample repos spread
+  across all four looks).
+- Verified: `npm test` 27/27; screenshots of every look on ky#881; draft MP4s of editorial,
+  terminal and poster on ky#874 (1280x720, 480 frames, 20.0 s each); a standard poster render.
+  Fixed on the way: the terminal cursor bled through hidden beats (visibility on a child
+  overrides a hidden parent), poster HUD text vanished on accent panels, and the cover sweep had
+  no visible edge between two dark beats.
+- Grain now stays on at every quality level (draft dropped it, which is what let banding show).
+  Draft (CRF 28) still shows faint vignette banding under a gamma boost; standard does not.
+- Not verified: max quality with the new looks, light themes with terminal and poster.

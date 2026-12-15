@@ -7,7 +7,7 @@
   :root { --accent: #f85149; --w: 1920px; --h: 1080px;
     --bg: #0d1117; --surface: #161b22; --border: #30363d;
     --text: #e6edf3; --muted: #8b949e; --added: #3fb950; --removed: #f85149;
-    --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; }
+    --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; --display: -apple-system, "Segoe UI Variable Display", "Segoe UI", system-ui, Roboto, sans-serif; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: var(--w); height: var(--h); background: var(--bg); overflow: hidden; }
   body { font-family: -apple-system, "Segoe UI Variable Display", "Segoe UI", system-ui, Roboto, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased;
@@ -27,18 +27,22 @@
     will-change: transform; }
 
   .beat { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center;
-    padding: 0 10.5%; visibility: hidden; will-change: transform, opacity, filter; transform-origin: 50% 55%; }
-  .mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+    padding: 0 10.5%; visibility: hidden; isolation: isolate; will-change: transform, opacity, filter;
+    transform-origin: 50% 55%; }
+  .mask { display: inline-block; overflow: hidden; vertical-align: top;
+    padding: 0.06em 0 0.08em; margin: -0.06em 0 -0.08em; }
   .mask > span { display: inline-block; will-change: transform; }
+  .bignum, .cursor, .scan { display: none; }
 
   .kicker { display: flex; align-items: center; gap: 22px; font-size: 24px; font-weight: 700;
     letter-spacing: 7px; color: var(--accent); margin-bottom: 34px; }
   .kick-line { width: 72px; height: 3px; background: var(--accent); border-radius: 2px; }
-  h1 { font-size: 86px; font-weight: 800; line-height: 1.06; letter-spacing: -2.4px; max-width: 94%; }
+  h1 { font-family: var(--display); font-size: 86px; font-weight: 800; line-height: 1.06;
+    letter-spacing: -2.4px; max-width: 94%; }
   .chips { display: flex; gap: 16px; margin-top: 52px; flex-wrap: wrap; }
   .chip { display: flex; align-items: center; gap: 12px; padding: 12px 24px 12px 20px; font-size: 26px;
     border-radius: 999px; border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-    background: color-mix(in srgb, var(--surface) 75%, transparent); backdrop-filter: blur(12px); }
+    background: color-mix(in srgb, var(--surface) 75%, transparent); }
   .chip .hash { color: var(--accent); }
   .avatar { width: 38px; height: 38px; border-radius: 50%; }
 
@@ -48,7 +52,7 @@
 
   /* size */
   .stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; column-gap: 96px; }
-  .stat-num { font-size: 124px; font-weight: 800; letter-spacing: -4px; line-height: 1; }
+  .stat-num { font-family: var(--display); font-size: 124px; font-weight: 800; letter-spacing: -4px; line-height: 1; }
   .stat-num.plus { color: var(--added); } .stat-num.minus { color: var(--removed); }
   .stat-cap { font-size: 24px; color: var(--muted); margin-top: 14px; letter-spacing: 1px; }
   .lang-bar { display: flex; gap: 4px; height: 14px; margin-top: 76px; width: 100%; }
@@ -60,7 +64,7 @@
 
   /* change */
   .panel { border-radius: 18px; overflow: hidden; border: 1px solid var(--border);
-    background: color-mix(in srgb, var(--surface) 70%, var(--bg));
+    background: color-mix(in srgb, var(--surface) 70%, var(--bg)); color: var(--text);
     box-shadow: 0 40px 90px -30px rgba(0,0,0,0.55), 0 0 0 1px color-mix(in srgb, var(--text) 4%, transparent) inset; }
   .panel-head { display: flex; align-items: center; gap: 14px; padding: 18px 26px; font-size: 22px;
     border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 90%, var(--bg)); }
@@ -94,41 +98,124 @@
   .file-stat { font-size: 24px; width: 210px; text-align: right; flex: none; }
 
   /* why */
-  .why-text { font-size: 64px; font-weight: 750; line-height: 1.14; letter-spacing: -1.4px; max-width: 90%; }
+  .why-text { font-family: var(--display); font-size: 64px; font-weight: 750; line-height: 1.14;
+    letter-spacing: -1.4px; max-width: 90%; }
   .why-short { font-size: 132px; font-weight: 800; letter-spacing: -4px; line-height: 1.02; }
   .why-foot { display: flex; align-items: center; gap: 20px; margin-top: 56px; font-size: 28px; color: var(--muted); }
   .badge { background: var(--accent); color: var(--bg); font-weight: 800; border-radius: 999px;
     padding: 9px 22px; font-size: 22px; text-transform: uppercase; letter-spacing: 2px; }
 
   /* overlay chrome */
-  .hud { position: absolute; font-family: var(--mono); font-size: 19px; color: var(--muted); letter-spacing: 2px; }
+  .hud { position: absolute; z-index: 20; font-family: var(--mono); font-size: 19px; color: var(--muted); letter-spacing: 2px; }
   .hud-tl { left: 64px; top: 54px; }
   .hud-tr { right: 64px; top: 54px; display: flex; gap: 14px; }
   .hud-tr .chap-num { color: var(--text); }
   .hud-tr .chap-name { color: var(--accent); min-width: 110px; text-align: right; }
-  .segs { position: absolute; left: 64px; bottom: 58px; display: flex; gap: 8px; }
+  .segs { position: absolute; z-index: 20; left: 64px; bottom: 58px; display: flex; gap: 8px; }
   .seg { width: 64px; height: 3px; border-radius: 2px; overflow: hidden;
     background: color-mix(in srgb, var(--text) 14%, transparent); }
   .seg i { display: block; height: 100%; width: 0; background: var(--accent); }
-  .brand { position: absolute; right: 64px; bottom: 48px; font-size: 20px; color: var(--muted);
+  .brand { position: absolute; z-index: 20; right: 64px; bottom: 48px; font-size: 20px; color: var(--muted);
     letter-spacing: 5px; font-weight: 700; opacity: 0.7; }
-  .vignette { position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(ellipse 85% 80% at 50% 45%, transparent 55%, rgba(0,0,0,0.42) 100%); }
+  .vignette { position: absolute; z-index: 21; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 95% 90% at 50% 45%, transparent 35%,
+      rgba(0,0,0,0.126) 65%, rgba(0,0,0,0.315) 90%, rgba(0,0,0,0.42) 115%); }
   /* grain hides gradient banding after h264 and gives the frame a filmed texture */
-  .grain { position: absolute; inset: -128px; pointer-events: none; opacity: 0.07; mix-blend-mode: soft-light;
+  .grain { position: absolute; z-index: 22; inset: -128px; pointer-events: none; opacity: 0.07; mix-blend-mode: soft-light;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.4 -0.2'/></filter><rect width='256' height='256' filter='url(%23n)'/></svg>");
     background-size: 256px 256px; }
+
+  /* ---------- editorial: a magazine spread. Serif display, hairline rules,
+     a giant outlined chapter numeral, beats wiped away left to right. ---------- */
+  .s-editorial .glow, .s-editorial .grid { display: none; }
+  .s-editorial h1 { font-weight: 600; letter-spacing: -1.5px; font-size: 94px; line-height: 1.04; }
+  .s-editorial .why-text { font-weight: 600; letter-spacing: -1px; font-style: italic; }
+  .s-editorial .why-short { font-style: normal; }
+  .s-editorial .stat-num { font-weight: 500; letter-spacing: -2px; }
+  .s-editorial .kick-line { height: 1px; width: 140px; }
+  .s-editorial .kicker { font-size: 20px; letter-spacing: 9px; font-weight: 600; }
+  .s-editorial .section-title { border-top: 1px solid var(--border); padding-top: 20px; width: 100%;
+    letter-spacing: 7px; font-size: 19px; }
+  .s-editorial .chip { border-radius: 3px; background: transparent; }
+  .s-editorial .panel { border-radius: 3px; box-shadow: none; }
+  .s-editorial .badge { border-radius: 3px; }
+  .s-editorial .lang-seg, .s-editorial .file-bar { border-radius: 0; }
+  .s-editorial .lang-bar { height: 6px; }
+  .s-editorial .bignum { display: block; position: absolute; right: 5%; top: 50%; z-index: -1;
+    font-family: var(--display); font-size: 600px; font-weight: 500; line-height: 0.8; color: transparent;
+    -webkit-text-stroke: 2px color-mix(in srgb, var(--text) 13%, transparent); will-change: transform; }
+  .s-editorial .vignette { opacity: 0.5; }
+
+  /* ---------- terminal: a session log. Monospace, typed-in reveals, a
+     blinking block cursor, scanlines, hard glitch cuts between beats. ---------- */
+  .s-terminal .glow.g2, .s-terminal .grid { display: none; }
+  .s-terminal .g1 { opacity: 0.45; }
+  .s-terminal h1 { font-size: 66px; font-weight: 700; letter-spacing: 0; line-height: 1.2;
+    text-shadow: 0 0 22px color-mix(in srgb, var(--text) 22%, transparent); }
+  .s-terminal .why-text { font-size: 58px; font-weight: 700; letter-spacing: 0; line-height: 1.22; }
+  .s-terminal .why-short { font-size: 112px; }
+  .s-terminal .stat-num { font-weight: 700; letter-spacing: -2px; font-size: 112px; }
+  .s-terminal .kick-line { display: none; }
+  .s-terminal .kicker { letter-spacing: 3px; }
+  .s-terminal .kicker .mask > span::before { content: "[ "; } .s-terminal .kicker .mask > span::after { content: " ]"; }
+  .s-terminal .section-title { text-transform: lowercase; letter-spacing: 1px; font-size: 28px; color: var(--text); }
+  .s-terminal .section-title b { display: none; }
+  .s-terminal .section-title span::before { content: "$ shipreel --"; color: var(--accent); }
+  .s-terminal .cursor { display: inline-block; width: 0.55em; height: 0.92em; margin-left: 0.18em;
+    background: var(--accent); vertical-align: -0.1em; }
+  .s-terminal .chip, .s-terminal .panel, .s-terminal .badge, .s-terminal .lang-seg, .s-terminal .file-bar,
+    .s-terminal .seg { border-radius: 0; }
+  .s-terminal .chip { border-style: dashed; background: transparent; }
+  .s-terminal .panel { box-shadow: none; }
+  .s-terminal .badge::before { content: "["; } .s-terminal .badge::after { content: "]"; }
+  .s-terminal .scan { display: block; position: absolute; z-index: 21; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0 1px, transparent 1px 4px); }
+
+  /* ---------- poster: Swiss poster. Heavy uppercase, full-bleed accent
+     panels that sweep over the previous beat, a solid giant numeral. ---------- */
+  .s-poster .glow, .s-poster .grid { display: none; }
+  .s-poster .beat { background: var(--bg); }
+  .s-poster .beat.on-accent { background: var(--accent); color: var(--bg); }
+  .s-poster h1 { font-size: 118px; font-weight: 900; text-transform: uppercase; letter-spacing: -3px;
+    line-height: 0.96; max-width: 88%; }
+  .s-poster h1.long { font-size: 92px; }
+  .s-poster .why-text { font-size: 80px; font-weight: 900; text-transform: uppercase; letter-spacing: -2px; line-height: 1; }
+  .s-poster .why-short { font-size: 176px; letter-spacing: -6px; }
+  .s-poster .stat-num { font-weight: 900; font-size: 150px; letter-spacing: -6px; }
+  .s-poster .on-accent .kicker, .s-poster .on-accent .why-foot, .s-poster .on-accent .section-title,
+    .s-poster .on-accent .section-title b { color: var(--bg); }
+  .s-poster .on-accent .kick-line { background: var(--bg); }
+  .s-poster .on-accent .chip { background: transparent; border-color: var(--bg); color: var(--bg); }
+  .s-poster .on-accent .chip .hash { color: var(--bg); }
+  .s-poster .on-accent .badge { background: var(--bg); color: var(--accent); }
+  .s-poster .section-title { font-size: 26px; font-weight: 900; letter-spacing: 4px; color: var(--text); }
+  .s-poster .chip, .s-poster .badge { border-radius: 0; }
+  .s-poster .chip { border-width: 2px; font-weight: 700; }
+  .s-poster .panel { border-radius: 0; border-width: 2px; }
+  .s-poster .kick-line { height: 6px; width: 96px; border-radius: 0; }
+  .s-poster.hud-inverse .hud, .s-poster.hud-inverse .hud-tr .chap-num, .s-poster.hud-inverse .hud-tr .chap-name,
+    .s-poster.hud-inverse .brand { color: var(--bg); }
+  .s-poster.hud-inverse .seg { background: color-mix(in srgb, var(--bg) 25%, transparent); }
+  .s-poster.hud-inverse .seg i { background: var(--bg); }
+  .sweep { display: none; position: absolute; z-index: 19; top: 0; bottom: 0; width: 26px; margin-left: -13px;
+    background: var(--accent); will-change: transform; }
+  .s-poster .sweep.on { display: block; }
+  .sweep.alt { background: var(--text); }
+  .s-poster .bignum { display: block; position: absolute; right: -1.5%; bottom: -12%; z-index: -1;
+    font-family: var(--display); font-size: 560px; font-weight: 900; line-height: 1; letter-spacing: -30px;
+    color: color-mix(in srgb, currentColor 9%, transparent); will-change: transform; }
 </style>
 </head>
-<body>
+<body class="s-cinematic">
 <div class="stage">
   <div class="glow g1"></div>
   <div class="glow g2"></div>
   <div class="grid"></div>
 
-  <section class="beat" data-beat="0">
+  <section class="beat on-accent" data-beat="0">
+    <div class="bignum">01</div>
     <div class="kicker"><span class="kick-line" data-a="wipe" data-d="150"></span><span class="mask"><span data-a="word" data-d="250">BUG FIX</span></span></div>
-    <h1><span class="mask"><span data-a="word" data-d="450">Fix</span></span> <span class="mask"><span data-a="word" data-d="510">progress</span></span> <span class="mask"><span data-a="word" data-d="570">callbacks</span></span> <span class="mask"><span data-a="word" data-d="630">for</span></span> <span class="mask"><span data-a="word" data-d="690">empty</span></span> <span class="mask"><span data-a="word" data-d="750">request</span></span> <span class="mask"><span data-a="word" data-d="810">and</span></span> <span class="mask"><span data-a="word" data-d="870">response</span></span> <span class="mask"><span data-a="word" data-d="930">bodies.</span></span></h1>
+    <h1 class="long"><span class="mask"><span data-a="word" data-d="450">Fix</span></span> <span class="mask"><span data-a="word" data-d="510">progress</span></span> <span class="mask"><span data-a="word" data-d="570">callbacks</span></span> <span class="mask"><span data-a="word" data-d="630">for</span></span> <span class="mask"><span data-a="word" data-d="690">empty</span></span> <span class="mask"><span data-a="word" data-d="750">request</span></span> <span class="mask"><span data-a="word" data-d="810">and</span></span> <span class="mask"><span data-a="word" data-d="870">response</span></span> <span class="mask"><span data-a="word" data-d="930">bodies.</span></span><span class="cursor"></span></h1>
     <div class="chips">
       <div class="chip mono" data-a="rise" data-d="1240">sindresorhus/ky<span class="hash">#881</span></div>
       <div class="chip" data-a="rise" data-d="1350"><img class="avatar" src="https://avatars.githubusercontent.com/u/170270?v=4" alt="" /><span>@sindresorhus</span></div>
@@ -136,7 +223,8 @@
   </section>
 
   <section class="beat" data-beat="1">
-    <div class="section-title" data-a="rise" data-d="100"><b>02</b>Size of the change</div>
+    <div class="bignum">02</div>
+    <div class="section-title" data-a="rise" data-d="100"><b>02</b><span>Size of the change</span></div>
     <div class="stats">
       <div class="stat">
     <div class="stat-num plus"><span class="mask"><span data-a="word" data-d="250">+92</span></span></div>
@@ -159,7 +247,8 @@
   </section>
 
   <section class="beat" data-beat="2">
-    <div class="section-title" data-a="rise" data-d="100"><b>03</b>The change</div>
+    <div class="bignum">03</div>
+    <div class="section-title" data-a="rise" data-d="100"><b>03</b><span>The change</span></div>
     
     <div class="panel" data-a="rise" data-d="250">
       <div class="panel-head">
@@ -182,7 +271,8 @@
   </section>
 
   <section class="beat" data-beat="3">
-    <div class="section-title" data-a="rise" data-d="100"><b>04</b>Key files</div>
+    <div class="bignum">04</div>
+    <div class="section-title" data-a="rise" data-d="100"><b>04</b><span>Key files</span></div>
     <ul class="file-list"><li class="file-row" data-a="slide" data-d="300">
         <span class="file-idx mono">01</span>
         <span class="dot" style="background:#3178c6"></span>
@@ -221,17 +311,20 @@
       </li></ul>
   </section>
 
-  <section class="beat" data-beat="4">
-    <div class="section-title" data-a="rise" data-d="100"><b>05</b>Why</div>
-    <div class="why-text why-short"><span class="mask"><span data-a="word" data-d="450">Closes</span></span> <span class="mask"><span data-a="word" data-d="500">#878</span></span></div>
+  <section class="beat on-accent" data-beat="4">
+    <div class="bignum">05</div>
+    <div class="section-title" data-a="rise" data-d="100"><b>05</b><span>Why</span></div>
+    <div class="why-text why-short"><span class="mask"><span data-a="word" data-d="450">Closes</span></span> <span class="mask"><span data-a="word" data-d="500">#878</span></span><span class="cursor"></span></div>
     <div class="why-foot" data-a="rise" data-d="850"><span class="badge">merged</span>
       <span class="mono">sindresorhus/ky #881</span><span>by @sindresorhus</span></div>
   </section>
 
+  <div class="sweep"></div>
   <div class="hud hud-tl">sindresorhus/ky</div>
   <div class="hud hud-tr"><span class="chap-num">01</span><span>/ 05</span><span class="chap-name">WHAT</span></div>
   <div class="segs"><div class="seg"><i></i></div><div class="seg"><i></i></div><div class="seg"><i></i></div><div class="seg"><i></i></div><div class="seg"><i></i></div></div>
   <div class="brand">SHIPREEL</div>
+  <div class="scan"></div>
   <div class="vignette"></div>
   <div class="grain"></div>
 </div>
@@ -239,32 +332,66 @@
 <script>
 (function () {
   var DURATION = 20000;
+  var STYLE = "cinematic";
+  var SEED = 657401507;
   var CHAPTERS = ["WHAT","SIZE","CHANGE","FILES","WHY"];
-  // Beat windows [in, out] in ms. Each overlaps the next by 250 ms so the
-  // outgoing beat is still dissolving when the incoming one starts to build.
-  var WINDOWS = [[0, 4300], [4050, 8300], [8050, 13300], [13050, 16800], [16550, DURATION]];
-  var EXIT = 520;
+
+  // How each look moves between beats.
+  //   overlap: ms the incoming beat starts before the outgoing one ends
+  //   enter:   'cover' sweeps the new beat over the old one, else elements build alone
+  //   exit:    'blur' dissolve, 'wipe' left-to-right erase, 'glitch' hard cut, 'hold' stay under the cover
+  //   push:    slow camera push-in over a beat
+  var LOOKS = {
+    cinematic: { overlap: 250, enter: 'none', exit: 'blur', exitMs: 520, push: 0.028 },
+    editorial: { overlap: 300, enter: 'none', exit: 'wipe', exitMs: 620, push: 0.012 },
+    terminal: { overlap: 0, enter: 'none', exit: 'glitch', exitMs: 200, push: 0 },
+    poster: { overlap: 650, enter: 'cover', exit: 'hold', exitMs: 0, push: 0.018 }
+  };
+  var LOOK = LOOKS[STYLE];
+
+  // Cut points between beats; each window widens by half the overlap on each side.
+  var CUTS = [0, 4175, 8175, 13175, 16675, DURATION];
+  var WINDOWS = [];
+  for (var w = 0; w < 5; w++) {
+    WINDOWS.push([w === 0 ? 0 : CUTS[w] - LOOK.overlap / 2, w === 4 ? DURATION : CUTS[w + 1] + LOOK.overlap / 2]);
+  }
+
+  // A small seeded generator: the same PR always varies the same way.
+  function rand(i) { var x = Math.sin(SEED * 0.0001 + i * 12.9898) * 43758.5453; return x - Math.floor(x); }
+
   var DUR = { rise: 780, word: 760, slide: 560, wipe: 900 };
+  if (STYLE === 'editorial') DUR = { rise: 900, word: 1000, slide: 700, wipe: 1100 };
+  if (STYLE === 'poster') DUR = { rise: 700, word: 640, slide: 560, wipe: 700 };
 
   var beats = [].slice.call(document.querySelectorAll('.beat'));
   var anims = [].slice.call(document.querySelectorAll('[data-a]')).map(function (el) {
     return { el: el, a: el.getAttribute('data-a'), d: +el.getAttribute('data-d') || 0,
       beat: +el.closest('.beat').getAttribute('data-beat') };
   });
+  var bignums = beats.map(function (b) { return b.querySelector('.bignum'); });
+  var cursors = [].slice.call(document.querySelectorAll('.cursor'));
   var segs = [].slice.call(document.querySelectorAll('.seg i'));
   var chapNum = document.querySelector('.chap-num');
   var chapName = document.querySelector('.chap-name');
   var g1 = document.querySelector('.g1'), g2 = document.querySelector('.g2');
   var grid = document.querySelector('.grid'), grain = document.querySelector('.grain');
+  var sweep = document.querySelector('.sweep'), body = document.body;
+  var onAccent = beats.map(function (b) { return b.classList.contains('on-accent'); });
+  var W = 1920;
+  var coverFromLeft = beats.map(function (_, i) { return rand(i + 1) < 0.5; });
+  var glowX = -700 + rand(7) * 700, glowY = -800 + rand(8) * 500, phase = rand(9) * 6.28;
+  var numShift = beats.map(function (_, i) { return (rand(i + 20) - 0.5) * 160; });
 
   function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  function outCubic(x) { return 1 - Math.pow(1 - x, 3); }
   function outQuint(x) { return 1 - Math.pow(1 - x, 5); }
   function outExpo(x) { return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); }
+  function outBack(x) { var c1 = 1.25, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
   function inOutSine(x) { return -(Math.cos(Math.PI * x) - 1) / 2; }
+  function inOutCubic(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
   function inCubic(x) { return x * x * x; }
 
-  function apply(o, p) {
-    var s = o.el.style;
+  function cinematic(o, p, s) {
     if (o.a === 'rise') {
       var e = outQuint(p);
       s.opacity = e; s.transform = 'translateY(' + (1 - e) * 38 + 'px)';
@@ -275,31 +402,100 @@
     } else if (o.a === 'slide') {
       var l = outQuint(p);
       s.opacity = l; s.transform = 'translateX(' + (1 - l) * -18 + 'px)';
-    } else if (o.a === 'wipe') {
-      var c = outExpo(p);
-      s.clipPath = 'inset(0 ' + (1 - c) * 100 + '% 0 0 round 6px)';
+    } else {
+      s.clipPath = 'inset(0 ' + (1 - outExpo(p)) * 100 + '% 0 0)';
+    }
+  }
+
+  function editorial(o, p, s) {
+    var e = outCubic(p);
+    if (o.a === 'word') {
+      s.transform = 'translateY(' + (1 - e) * 55 + '%)'; s.opacity = e;
+    } else if (o.a === 'rise') {
+      s.opacity = e; s.transform = 'translateY(' + (1 - e) * 16 + 'px)';
+    } else if (o.a === 'slide') {
+      s.opacity = e; s.transform = 'translateX(' + (1 - e) * -10 + 'px)';
+    } else {
+      s.clipPath = 'inset(0 ' + (1 - inOutCubic(p)) * 100 + '% 0 0)';
+    }
+  }
+
+  // Terminal output does not ease: it is either printed or not.
+  function terminal(o, p, s) {
+    if (o.a === 'wipe') {
+      s.clipPath = 'inset(0 ' + (1 - Math.floor(p * 16) / 16) * 100 + '% 0 0)';
+    } else {
+      s.opacity = p > 0 ? 1 : 0; s.transform = 'none';
+    }
+  }
+
+  function poster(o, p, s) {
+    if (o.a === 'word') {
+      s.transform = 'translateY(' + (1 - outBack(p)) * 105 + '%)'; s.opacity = p > 0 ? 1 : 0;
+    } else if (o.a === 'rise') {
+      s.opacity = clamp(p * 3); s.transform = 'translateY(' + (1 - outBack(p)) * 60 + 'px)';
+    } else if (o.a === 'slide') {
+      s.opacity = clamp(p * 3); s.transform = 'translateX(' + (1 - outBack(p)) * -48 + 'px)';
+    } else {
+      s.clipPath = 'inset(0 ' + (1 - outExpo(p)) * 100 + '% 0 0)';
+    }
+  }
+
+  var MOVE = { cinematic: cinematic, editorial: editorial, terminal: terminal, poster: poster }[STYLE];
+
+  function beatFrame(i, t) {
+    var w = WINDOWS[i], b = beats[i].style, len = w[1] - w[0], lt = t - w[0];
+    var last = i === beats.length - 1;
+    var push = 1 + LOOK.push * inOutSine(clamp(lt / len));
+    var q = last || !LOOK.exitMs ? 0 : clamp((t - (w[1] - LOOK.exitMs)) / LOOK.exitMs);
+    var tf = 'scale(' + push + ')', op = 1, filter = 'none', clip = 'none';
+    if (LOOK.exit === 'blur' && q > 0) {
+      var e = inCubic(q);
+      op = 1 - e; filter = 'blur(' + e * 14 + 'px)';
+      tf = 'translateY(' + -e * 34 + 'px) scale(' + push * (1 - 0.025 * e) + ')';
+    } else if (LOOK.exit === 'wipe' && q > 0) {
+      clip = 'inset(0 0 0 ' + inOutCubic(q) * 100 + '%)';
+    } else if (LOOK.exit === 'glitch' && q > 0) {
+      var step = Math.min(3, Math.floor(q * 4));
+      tf = 'translateX(' + [14, -22, 9, -30][step] + 'px) skewX(' + (step % 2 ? -3 : 2) + 'deg)';
+      op = step >= 3 ? 0 : step === 2 ? 0.45 : 1;
+    }
+    if (LOOK.enter === 'cover' && i > 0) {
+      var c = inOutCubic(clamp(lt / LOOK.overlap));
+      if (c < 1) clip = coverFromLeft[i] ? 'inset(0 ' + (1 - c) * 100 + '% 0 0)' : 'inset(0 0 0 ' + (1 - c) * 100 + '%)';
+    }
+    b.visibility = 'visible'; b.zIndex = i + 1;
+    b.opacity = op; b.filter = filter; b.clipPath = clip; b.transform = tf;
+    var n = bignums[i];
+    if (n) {
+      n.style.transform = STYLE === 'editorial'
+        ? 'translate(' + (numShift[i] - lt * 0.02) + 'px, -50%)'
+        : 'translate(' + (numShift[i] * 0.5 - lt * 0.012) + 'px, 0)';
     }
   }
 
   function seek(t) {
     t = Math.max(0, Math.min(DURATION, t));
-    var current = 0;
+    var current = 0, edge = -1, edgeAlt = false;
     for (var i = 0; i < beats.length; i++) {
-      var w = WINDOWS[i], b = beats[i].style;
-      if (t < w[0] || t > w[1]) { b.visibility = 'hidden'; continue; }
-      if (t >= w[0]) current = i;
-      var len = w[1] - w[0];
-      var push = 1 + 0.028 * inOutSine(clamp((t - w[0]) / len));
-      var q = i === beats.length - 1 ? 0 : inCubic(clamp((t - (w[1] - EXIT)) / EXIT));
-      b.visibility = 'visible';
-      b.opacity = 1 - q;
-      b.filter = q > 0.001 ? 'blur(' + q * 14 + 'px)' : 'none';
-      b.transform = 'translateY(' + -q * 34 + 'px) scale(' + push * (1 - 0.025 * q) + ')';
+      var w = WINDOWS[i];
+      if (t < w[0] || t > w[1]) { beats[i].style.visibility = 'hidden'; continue; }
+      current = i;
+      beatFrame(i, t);
+      if (LOOK.enter === 'cover' && i > 0) {
+        var c = inOutCubic(clamp((t - w[0]) / LOOK.overlap));
+        // the band leads the cover; on an accent beat it takes the text colour so it still reads
+        if (c > 0 && c < 1) { edge = coverFromLeft[i] ? c * W : (1 - c) * W; edgeAlt = onAccent[i] || onAccent[i - 1]; }
+      }
     }
+    sweep.classList.toggle('on', edge >= 0);
+    sweep.classList.toggle('alt', edgeAlt);
+    if (edge >= 0) sweep.style.transform = 'translateX(' + edge + 'px)';
+    body.classList.toggle('hud-inverse', onAccent[current]);
     for (var k = 0; k < anims.length; k++) {
       var o = anims[k], win = WINDOWS[o.beat];
       if (t < win[0] || t > win[1]) continue;
-      apply(o, clamp((t - win[0] - o.d) / DUR[o.a]));
+      MOVE(o, clamp((t - win[0] - o.d) / DUR[o.a]), o.el.style);
     }
     for (var s = 0; s < segs.length; s++) {
       var sw = WINDOWS[s];
@@ -309,9 +505,13 @@
       chapNum.textContent = '0' + (current + 1);
       chapName.textContent = CHAPTERS[current];
     }
+    for (var c = 0; c < cursors.length; c++) {
+      // opacity, not visibility: a visible child would show through its hidden beat
+      cursors[c].style.opacity = Math.floor(t / 530) % 2 ? 0 : 1;
+    }
     var u = t / 1000;
-    g1.style.transform = 'translate(' + (-380 + Math.sin(u * 0.35) * 160) + 'px,' + (-620 + Math.cos(u * 0.27) * 110) + 'px)';
-    g2.style.transform = 'translate(' + (900 + Math.cos(u * 0.22) * 180) + 'px,' + (120 + Math.sin(u * 0.31) * 120) + 'px)';
+    g1.style.transform = 'translate(' + (glowX + Math.sin(u * 0.35 + phase) * 160) + 'px,' + (glowY + Math.cos(u * 0.27 + phase) * 110) + 'px)';
+    g2.style.transform = 'translate(' + (900 + Math.cos(u * 0.22 + phase) * 180) + 'px,' + (120 + Math.sin(u * 0.31) * 120) + 'px)';
     grid.style.transform = 'translate(' + (-(u * 6) % 38) + 'px,' + (-(u * 3) % 38) + 'px)';
     if (grain) {
       // grain jumps at 24 steps a second, like film, whatever the output frame rate

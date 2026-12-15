@@ -3,9 +3,9 @@
 //   shipreel <github-pr-url> --out demo.mp4
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parsePrUrl, fetchPr, fetchRepoTheme, REPO_THEME_PATH } from './github.js';
-import { DEFAULT_THEME, parseTheme, type Theme } from './theme.js';
+import { DEFAULT_THEME, STYLES, isStyleChoice, parseTheme, type StyleChoice, type Theme } from './theme.js';
 import { analyze } from './analyze.js';
-import { buildScene, SCENE_DURATION_MS } from './scene.js';
+import { buildScene, resolveStyle, SCENE_DURATION_MS } from './scene.js';
 import { renderToMp4, frameCount, QUALITY, QUALITIES, type Quality } from './render.js';
 import type { Analysis, PrRef } from './types.js';
 
@@ -15,6 +15,7 @@ interface Args {
   html?: string;
   json?: string;
   theme?: string;
+  style?: StyleChoice;
   fps?: number;
   width: number;
   height: number;
@@ -30,6 +31,13 @@ function parseArgs(argv: string[]): Args {
     else if (t === '--html') a.html = argv[++i];
     else if (t === '--json') a.json = argv[++i];
     else if (t === '--theme') a.theme = argv[++i];
+    else if (t === '--style') {
+      const v = argv[++i];
+      if (!isStyleChoice(v)) {
+        throw new Error(`--style must be one of auto, ${STYLES.join(', ')}, got ${JSON.stringify(v)}`);
+      }
+      a.style = v;
+    }
     else if (t === '--quality') {
       const q = argv[++i] as Quality;
       if (!QUALITIES.includes(q)) {
@@ -62,6 +70,8 @@ Options:
   --html <file>      Also write the raw HTML scene (open it in a browser to preview)
   --json <file>      Write the extracted analysis JSON to this file
   --no-render        Fetch + analyse + print JSON only, skip the MP4
+  --style <look>     cinematic (default) | editorial | terminal | poster | auto
+                       auto picks a look from the repo name, the same for every PR
   --quality <level>  draft | standard | high | max (default standard)
                        draft     720p 24fps, fast preview
                        standard  1080p 30fps
@@ -118,7 +128,8 @@ async function main(): Promise<void> {
   // Core value: print the extracted analysis JSON.
   console.log(JSON.stringify(analysis, null, 2));
   summary(analysis);
-  console.error(`  theme    : ${picked.source}\n`);
+  const style = resolveStyle(analysis.repoFull, args.style, picked.theme.style);
+  console.error(`  theme    : ${picked.source}\n  style    : ${style}\n`);
   if (args.json) {
     writeFileSync(args.json, JSON.stringify(analysis, null, 2));
     console.error(`Wrote analysis JSON -> ${args.json}`);
@@ -129,7 +140,7 @@ async function main(): Promise<void> {
     width: args.width,
     height: args.height,
     theme: picked.theme,
-    grain: QUALITY[args.quality].grain,
+    style,
   });
   if (args.html) {
     writeFileSync(args.html, html);

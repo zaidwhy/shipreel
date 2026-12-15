@@ -36,13 +36,41 @@ test('the scene never animates number text: the final values are in the markup',
   assert.match(html, /data-a="word" data-d="\d+">\+1</);
 });
 
-test('grain can be left out for draft renders', () => {
-  assert.match(buildScene(analysis, { width: 1920, height: 1080 }), /class="grain"/);
-  assert.doesNotMatch(buildScene(analysis, { width: 1920, height: 1080, grain: false }), /class="grain"/);
+test('every look keeps the grain that hides gradient banding', () => {
+  for (const style of ['cinematic', 'editorial', 'terminal', 'poster']) {
+    assert.match(buildScene(analysis, { width: 1920, height: 1080, style }), /<div class="grain"><\/div>/);
+  }
 });
 
 test('quality levels rise in frame work from draft to max', () => {
   const work = QUALITIES.map((q) => frameCount(20000, QUALITY[q].fps, QUALITY[q]) * QUALITY[q].pixelScale ** 2);
   assert.deepEqual(work, [...work].sort((a, b) => a - b));
   assert.equal(frameCount(20000, 60, QUALITY.max), 3600);
+});
+
+import { resolveStyle } from '../dist/scene.js';
+import { parseTheme, STYLES } from '../dist/theme.js';
+
+test('style precedence: --style beats the theme, the theme beats the default', () => {
+  assert.equal(resolveStyle('a/b'), 'cinematic');
+  assert.equal(resolveStyle('a/b', undefined, 'poster'), 'poster');
+  assert.equal(resolveStyle('a/b', 'terminal', 'poster'), 'terminal');
+});
+
+test('auto gives one repo the same look every time, and different repos different looks', () => {
+  assert.equal(resolveStyle('Sindresorhus/Ky', 'auto'), resolveStyle('sindresorhus/ky', 'auto'));
+  const looks = new Set(['a/one', 'b/two', 'c/three', 'd/four', 'e/five', 'f/six', 'g/seven', 'h/eight']
+    .map((r) => resolveStyle(r, 'auto')));
+  assert.ok(looks.size >= 3, `only ${[...looks]} across eight repos`);
+});
+
+test('every look builds and tags the page with its class', () => {
+  for (const style of STYLES) {
+    assert.match(buildScene(analysis, { width: 1920, height: 1080, style }), new RegExp(`<body class="s-${style}">`));
+  }
+});
+
+test('a repo theme can pin a look, and a made-up look is refused', () => {
+  assert.equal(parseTheme('{"style":"editorial"}', 't.json').style, 'editorial');
+  assert.throws(() => parseTheme('{"style":"vaporwave"}', 't.json'), /theme\.style must be one of auto, cinematic/);
 });

@@ -62,6 +62,7 @@ node dist/index.js <pr-url> --json out.json --no-render
 | `--html <file>` | Also write the raw HTML scene (self-contained, auto-plays in a browser) |
 | `--json <file>` | Write the extracted analysis JSON to a file |
 | `--no-render` | Fetch + analyse + print JSON only; skip the MP4 |
+| `--style <look>` | `cinematic` (default), `editorial`, `terminal`, `poster`, or `auto`; see below |
 | `--quality <level>` | `draft`, `standard` (default), `high` or `max`; see below |
 | `--fps <n>` | Override the quality level's frame rate |
 | `--size <WxH>` | Layout size (default `1920x1080`); `max` renders it at 2x |
@@ -101,11 +102,28 @@ Every pick comes with a human-readable reason (printed in the run summary).
 
 **Rendering.** The HTML scene exposes `window.__seek(ms)`, so the renderer sets each frame's time deterministically, screenshots it, and pipes the PNG straight into ffmpeg - no intermediate frame files touch the disk. Open the `--html` output in any browser to watch the same scene auto-play.
 
+## Styles
+
+Four looks share the same five beats but differ in type, layout details, motion and transitions:
+
+| Look | Type | Motion | Between beats |
+|---|---|---|---|
+| `cinematic` | heavy sans | words rise out of masks, blur-in details, slow camera push | blur dissolve |
+| `editorial` | serif headlines, hairline rules, a giant outlined chapter numeral | slow, eased fades | the beat is wiped away left to right |
+| `terminal` | monospace, `$ shipreel --why` prompts, a blinking block cursor, scanlines | output is printed, never eased | a hard glitch cut |
+| `poster` | heavy uppercase on full-bleed accent panels, a solid giant numeral | words overshoot into place | each beat sweeps over the last behind a colour band |
+
+`--style auto` picks a look from the repo name, so a repo keeps one identity across all its PRs
+while different repos look different. A repo can also pin its look with `"style"` in
+`.shipreel.json`; `--style` overrides both. Within a look, a seed from the PR shifts the light
+positions, the sweep directions and the numeral placement, so no two videos are identical, yet
+the same PR renders the same frames every time.
+
 ## Quality
 
 | Level | Output | Notes |
 |---|---|---|
-| `draft` | 720p, 24 fps, CRF 28 | JPEG capture, no grain; for checking a PR quickly |
+| `draft` | 720p, 24 fps, CRF 28 | JPEG capture; for checking a PR quickly |
 | `standard` | 1080p, 30 fps, CRF 20 | the default |
 | `high` | 1080p, 60 fps, CRF 17 | smooth motion for social posts |
 | `max` | 2160p, 60 fps, CRF 15, motion blur | each frame averages 3 sub-frames, the way a film shutter does |
@@ -127,7 +145,8 @@ the upstream's video. `--theme <file>` overrides it for one run.
   "text": "#1c1b18", "muted": "#5f5b52", "added": "#1f7a3a", "removed": "#b42318",
   "accent": { "feature": "#1f7a3a", "fix": "#b42318", "refactor": "#6b3fa0", "docs": "#1e4fbf", "release": "#8a5a00" },
   "font": "IBM Plex Sans, Helvetica",
-  "wordmark": "ACME"
+  "wordmark": "ACME",
+  "style": "editorial"
 }
 ```
 

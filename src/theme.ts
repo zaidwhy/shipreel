@@ -3,6 +3,16 @@
 // grammar (hex colours, plain font names) rather than escaped.
 import type { TemplateKind } from './types.js';
 
+// Looks differ in type, layout details, motion and transitions, not only colour.
+export const STYLES = ['cinematic', 'editorial', 'terminal', 'poster'] as const;
+export type SceneStyle = (typeof STYLES)[number];
+// 'auto' picks a look from the repo name: stable for one repo, different across repos.
+export type StyleChoice = SceneStyle | 'auto';
+
+export function isStyleChoice(v: unknown): v is StyleChoice {
+  return v === 'auto' || (STYLES as readonly unknown[]).includes(v);
+}
+
 export interface Theme {
   background: string;
   surface: string; // chips, code panels, the glow behind the stage
@@ -14,6 +24,7 @@ export interface Theme {
   accent: Record<TemplateKind, string>;
   font: string | null; // CSS font-family list, system stack when null
   wordmark: string;
+  style: StyleChoice | null; // null leaves the choice to --style or the default
 }
 
 export const DEFAULT_THEME: Theme = {
@@ -33,6 +44,7 @@ export const DEFAULT_THEME: Theme = {
   },
   font: null,
   wordmark: 'SHIPREEL',
+  style: null,
 };
 
 export const MAX_THEME_BYTES = 8 * 1024;
@@ -42,7 +54,7 @@ const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const FONT_NAME = /^[A-Za-z0-9 -]+$/;
 const COLOR_KEYS = ['background', 'surface', 'border', 'text', 'muted', 'added', 'removed'] as const;
 const KINDS: TemplateKind[] = ['feature', 'fix', 'refactor', 'docs', 'release'];
-const KNOWN_KEYS = new Set<string>([...COLOR_KEYS, 'accent', 'font', 'wordmark']);
+const KNOWN_KEYS = new Set<string>([...COLOR_KEYS, 'accent', 'font', 'wordmark', 'style']);
 
 // Minimum WCAG contrast against the background. Body text meets AA for normal
 // text; accents and muted lines are large or secondary, so they get the
@@ -135,6 +147,13 @@ export function parseTheme(text: string, source: string): Theme {
         throw new Error(`theme.wordmark must be a string of at most ${MAX_WORDMARK} characters`);
       }
       theme.wordmark = obj.wordmark;
+    }
+
+    if (obj.style !== undefined) {
+      if (!isStyleChoice(obj.style)) {
+        throw new Error(`theme.style must be one of auto, ${STYLES.join(', ')}, got ${JSON.stringify(obj.style)}`);
+      }
+      theme.style = obj.style;
     }
 
     checkContrast(theme);

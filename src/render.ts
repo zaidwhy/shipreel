@@ -17,16 +17,15 @@ export interface QualityPreset {
   crf: number;
   preset: string;
   blurSamples: number; // sub-frames averaged into each output frame (1 = no motion blur)
-  grain: boolean;
   jpeg: boolean;
 }
 
 // Lowest to highest. Each step costs roughly 2-4x the render time of the one below.
 export const QUALITY: Record<Quality, QualityPreset> = {
-  draft: { fps: 24, pixelScale: 1, outHeight: 720, crf: 28, preset: 'veryfast', blurSamples: 1, grain: false, jpeg: true },
-  standard: { fps: 30, pixelScale: 1, outHeight: null, crf: 20, preset: 'medium', blurSamples: 1, grain: true, jpeg: false },
-  high: { fps: 60, pixelScale: 1, outHeight: null, crf: 17, preset: 'slow', blurSamples: 1, grain: true, jpeg: false },
-  max: { fps: 60, pixelScale: 2, outHeight: null, crf: 15, preset: 'slow', blurSamples: 3, grain: true, jpeg: false },
+  draft: { fps: 24, pixelScale: 1, outHeight: 720, crf: 28, preset: 'veryfast', blurSamples: 1, jpeg: true },
+  standard: { fps: 30, pixelScale: 1, outHeight: null, crf: 20, preset: 'medium', blurSamples: 1, jpeg: false },
+  high: { fps: 60, pixelScale: 1, outHeight: null, crf: 17, preset: 'slow', blurSamples: 1, jpeg: false },
+  max: { fps: 60, pixelScale: 2, outHeight: null, crf: 15, preset: 'slow', blurSamples: 3, jpeg: false },
 };
 
 export interface RenderOpts {
