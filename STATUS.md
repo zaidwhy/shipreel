@@ -166,3 +166,18 @@ HyperFrames is available on this machine but is not required. The render step is
   a clear message; `--help` exits 0; summary labels line up.
 - Not verified here: an MP4 render or a live GitHub fetch for this round, because this sandbox
   has no Chrome and the GitHub API was rate-limited. Everything else ran offline; 69 of 69 tests pass.
+
+## 2026-12-16 landed PRs #1 to #3 on the films
+
+- Smarter picks, highlight chips and `--explain` / `--raw`, and steering, post text, captions and
+  batch runs (PRs #1 to #3) are on master as 470b554, d753bff and 3397548, on top of the films.
+- Fixed where the two lines of work met: captions were timed to the five-beat cuts, which no film
+  has, so each film now lists when it shows each fact (`cueTimes`); `rewrite` chose its own hunk
+  and ignored `--hunk`, so it now follows the signature hunk; the README `--style` row had lost
+  three films.
+- Verified: `npm test` 81/81; a draft CLI run on ky#881 with `--style rewrite --captions --post`
+  (1280x720, 480 frames, 20.0 s) whose captions start at the code (2.9 s) and whose hunk is the
+  `flush()` fix in source/utils/body.ts; frames of all seven films on a light brand theme and at
+  1080x1920, with no page errors.
+- Known: at 1080x1920 the films are letterboxed into a 16:9 band (fitted, not cropped), which is
+  small on a phone.

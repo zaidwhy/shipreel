@@ -9,6 +9,7 @@ import { frontPageCopy } from '../dist/films/frontpage.js';
 import { cityDistricts } from '../dist/films/city.js';
 import { strands } from '../dist/films/fingerprint.js';
 import { penTitle } from '../dist/films/pen.js';
+import { captions } from '../dist/share.js';
 import { palette } from '../dist/films/shell.js';
 
 const FILMS = ['rewrite', 'city', 'fingerprint', 'frontpage', 'onetake', 'pen', 'depth'];
@@ -20,10 +21,19 @@ const pr = (files, title = 'fix: handle empty bodies', body = 'Closes #3') =>
     commitCount: 2,
   });
 
-test('rewrite prefers a balanced hunk over a lopsided bigger one', () => {
+test('rewrite follows the signature hunk, and prefers a balanced hunk when there is none', () => {
   const lopsided = file('a.ts', '@@ -1,10 +1,2 @@\n keep()\n-a()\n-b()\n-c()\n-d()\n-e()\n-f()\n-g()\n-h()\n-i()\n+j()', 1, 9);
   const balanced = file('b.ts', '@@ -1,4 +1,4 @@\n keep()\n-if (x) {\n-  go(x);\n-}\n+const y = x ?? z;\n+go(y);\n+done();', 3, 3);
-  const pick = pickRewriteHunk(pr([lopsided, balanced]));
+  const a = pr([lopsided, balanced]);
+  assert.equal(pickRewriteHunk(a).file, a.signatureHunk.file);
+  const other = a.signatureHunk.file === 'a.ts' ? 'b.ts' : 'a.ts';
+  const steered = analyze({ owner: 'acme', repo: 'w', number: 7 }, 'u', {
+    pr: { title: 'fix: handle empty bodies', body: 'Closes #3', user: { login: 'dev', avatar_url: null }, merged: true, state: 'closed' },
+    files: [lopsided, balanced],
+    commitCount: 2,
+  }, { hunk: other });
+  assert.equal(pickRewriteHunk(steered).file, other);
+  const pick = pickRewriteHunk({ ...a, signatureHunk: null });
   assert.equal(pick.file, 'b.ts');
   assert.deepEqual(pick.before.map((l) => l.kind), ['ctx', 'del', 'del', 'del']);
   assert.deepEqual(pick.after.map((l) => l.kind), ['ctx', 'add', 'add', 'add']);
@@ -115,4 +125,16 @@ test('onetake erases the removed lines of a hunk that only deletes', () => {
   const html = buildScene(a, { width: 1920, height: 1080, style: 'onetake' });
   assert.match(html, /"erase":true/);
   assert.match(html, /data-full="gone\(\)">gone\(\)</);
+});
+
+test('captions follow the film on screen, not the five-beat cuts', () => {
+  const a = pr([file('a.ts', '@@ -1,1 +1,1 @@\n-a()\n+b()')]);
+  const look = captions(a, 'vtt', 20000, 'cinematic');
+  const film = captions(a, 'vtt', 20000, 'fingerprint');
+  assert.match(look, /^00:00:00\.000 --> 00:00:04\.175$/m);
+  assert.match(film, /^00:00:12\.400 --> 00:00:13\.500\nBug fix: /m);
+  assert.match(look, /The fix, in a\.ts/);
+  assert.doesNotMatch(film, /The fix, in/);
+  const noPatch = captions(pr([file('big.bin', undefined, 3, 1)]), 'srt', 20000, 'depth');
+  assert.doesNotMatch(noPatch, /no inline diff/);
 });

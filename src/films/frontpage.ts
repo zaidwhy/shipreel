@@ -3,7 +3,7 @@
 // Every word on the page is taken from the PR; none is filler.
 import type { Analysis } from '../types.js';
 import type { Theme } from '../theme.js';
-import { esc, filmPage, palette, patchHunks, stateWord } from './shell.js';
+import { esc, filmPage, palette, patchHunks, stateWord, type CueTime } from './shell.js';
 
 const MAX_QUOTES = 8;
 const MAX_QUOTE = 220;
@@ -38,6 +38,8 @@ function headlineSize(title: string): number {
   if (title.length <= 80) return 124;
   return 96;
 }
+
+export const FRONTPAGE_CUES: CueTime[] = [[0, 3400], [1, 7400], [2, 10000], [3, 13200], [4, 14600]];
 
 const JS = `
   var cam = document.getElementById('cam'), paper = document.getElementById('paper'), stamp = document.getElementById('stamp');

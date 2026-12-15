@@ -68,7 +68,7 @@ test('new, changed and removed declarations are told apart', () => {
 
 test('declarations in tests and lockfiles are not API changes', () => {
   const ins = gatherInsights(
-    [file('test/a.test.ts', '@@ -1,1 +1,2 @@\n x\n+export function helper() {}'),
+    [file('test/a.test.ts', '@@ -1,1 +1,2 @@\n x\n+export function makeServer() {}'),
       file('dist/index.js', '@@ -1,1 +1,2 @@\n x\n+export function built() {}')],
     '', ''
   );

@@ -5,7 +5,7 @@
 // layers and reaches the numbers early.
 import type { Analysis, Hunk } from '../types.js';
 import type { Theme } from '../theme.js';
-import { KIND_LABEL, MONO, displayStack, esc, filmPage, palette } from './shell.js';
+import { KIND_LABEL, MONO, displayStack, esc, filmPage, palette, type CueTime } from './shell.js';
 
 const PANEL_ROWS = 14;
 const PANEL_CHARS = 80;
@@ -29,6 +29,12 @@ function panelRows(lines: string[], changed: boolean[], kind: 'ad' | 'rm'): stri
 function panels(h: Hunk): string {
   return `<div class="panel ghost"><div class="hd">BEFORE &middot; ${esc(h.file)}</div><div class="bd">${panelRows(h.before, h.beforeChanged, 'rm')}</div></div>
     <div class="panel front"><div class="hd">AFTER &middot; ${esc(h.file)}</div><div class="bd">${panelRows(h.after, h.afterChanged, 'ad')}</div></div>`;
+}
+
+export function depthCues(a: Analysis): CueTime[] {
+  const s = a.signatureHunk ? 0 : NO_HUNK_SHIFT;
+  const change: CueTime[] = a.signatureHunk ? [[2, 4600]] : [];
+  return [[0, 0], ...change, [1, 12000 - s], [3, 13400 - s], [4, 15000 - s]];
 }
 
 const JS = `

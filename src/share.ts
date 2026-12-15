@@ -1,7 +1,8 @@
 // Text that travels with a video: a post to paste where you share it, and
 // captions for the silent clip (WebVTT or SRT), timed to the five beats.
 import type { Analysis, TemplateKind } from './types.js';
-import { BEAT_CUTS, CHANGE_TITLES, SCENE_DURATION_MS } from './scene.js';
+import { CHANGE_TITLES, SCENE_DURATION_MS, cueTimes } from './scene.js';
+import type { SceneStyle } from './theme.js';
 
 const KIND_WORDS: Record<TemplateKind, string> = {
   feature: 'New feature',
@@ -59,14 +60,16 @@ function stamp(ms: number, sep: '.' | ','): string {
 }
 
 // format: 'vtt' (WebVTT, for the web and most players) or 'srt'.
-export function captions(a: Analysis, format: 'vtt' | 'srt', durationMs = SCENE_DURATION_MS): string {
+// style: the cues follow what that style shows and when; the default is the five-beat looks.
+export function captions(a: Analysis, format: 'vtt' | 'srt', durationMs = SCENE_DURATION_MS, style: SceneStyle = 'cinematic'): string {
   const cues = captionCues(a);
-  const ends = [...BEAT_CUTS.slice(1), durationMs];
+  const times = cueTimes(style, a).map(([beat, ms]) => [beat, Math.round((ms * durationMs) / SCENE_DURATION_MS)]);
+  const ends = [...times.slice(1).map(([, ms]) => ms), durationMs];
   const sep = format === 'vtt' ? '.' : ',';
   // A cue ends at a blank line, and "-->" marks timing, so neither may appear in the text.
-  const blocks = cues.map((raw, i) => {
-    const text = raw.replace(/\s*\n\s*/g, ' ').replace(/-->/g, '->');
-    const time = `${stamp(BEAT_CUTS[i], sep)} --> ${stamp(ends[i], sep)}`;
+  const blocks = times.map(([beat, start], i) => {
+    const text = cues[beat].replace(/\s*\n\s*/g, ' ').replace(/-->/g, '->');
+    const time = `${stamp(start, sep)} --> ${stamp(ends[i], sep)}`;
     return format === 'srt' ? `${i + 1}\n${time}\n${text}` : `${time}\n${text}`;
   });
   return (format === 'vtt' ? 'WEBVTT\n\n' : '') + blocks.join('\n\n') + '\n';

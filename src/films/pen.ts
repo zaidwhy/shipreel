@@ -4,7 +4,7 @@
 // same light, then the numbers, the files and the reason land beside the line.
 import type { Analysis } from '../types.js';
 import type { Theme } from '../theme.js';
-import { MONO, displayStack, esc, filmPage, palette, stateWord } from './shell.js';
+import { MONO, displayStack, esc, filmPage, palette, stateWord, type CueTime } from './shell.js';
 
 const TITLE_LINE = 26;
 const TITLE_LINES = 3;
@@ -36,6 +36,8 @@ export function penTitle(s: string): string[] {
 
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const cutLeft = (s: string, n: number) => (s.length > n ? `…${s.slice(s.length - n + 1)}` : s);
+
+export const PEN_CUES: CueTime[] = [[0, 2400], [1, 5600], [3, 7000], [4, 9200]];
 
 const JS = `
   var $ = function (id) { return document.getElementById(id); };
@@ -107,7 +109,7 @@ export function buildPen(a: Analysis, o: { width: number; height: number; durati
   `;
   const body = `<div class="fit"><svg viewBox="0 0 1920 1080">
   <defs><filter id="glow" filterUnits="userSpaceOnUse" x="-100" y="-100" width="2120" height="1280"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  <radialGradient id="flash"><stop offset="0" stop-color="${pal.text}"/><stop offset=".25" stop-color="${pal.accent}" stop-opacity=".9"/><stop offset="1" stop-color="${pal.accent}" stop-opacity="0"/></radialGradient></defs>
+  <radialGradient id="flash"><stop offset="0" stop-color="${pal.light ? pal.accent : pal.text}"/><stop offset=".25" stop-color="${pal.accent}" stop-opacity=".9"/><stop offset="1" stop-color="${pal.accent}" stop-opacity="0"/></radialGradient></defs>
   <g id="cam">
   <path id="mA" d="M -20 760 L 300 760" stroke="${pal.text}" stroke-width="2.2" fill="none" filter="url(#glow)"/>
   <path id="mM" d="M 300 760 L 1620 760" stroke="${pal.text}" stroke-width="1.4" fill="none" opacity=".28"/>

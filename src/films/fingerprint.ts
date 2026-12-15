@@ -3,7 +3,7 @@
 // no two PRs draw the same mark. It ends as a poster: the mark beside the facts.
 import type { Analysis } from '../types.js';
 import type { Theme } from '../theme.js';
-import { filmPage, palette, patchHunks, seedOf, stateWord } from './shell.js';
+import { filmPage, palette, patchHunks, seedOf, stateWord, type CueTime } from './shell.js';
 
 const MAX_STRANDS = 420; // past this the mark turns to fur and draws slower than a frame
 const FALLBACK_LEN = 40;
@@ -22,6 +22,8 @@ export function strands(a: Analysis): { f: number; add: boolean; len: number }[]
   const step = out.length / MAX_STRANDS;
   return Array.from({ length: MAX_STRANDS }, (_, i) => out[Math.floor(i * step)]);
 }
+
+export const FINGERPRINT_CUES: CueTime[] = [[0, 12400], [1, 13500], [3, 14200], [4, 15600]];
 
 const JS = `
   var R = rng(SEED), PH = [R() * 6.28, R() * 6.28, R() * 6.28], KF = [.004 + R() * .003, .004 + R() * .003, .002 + R() * .002];

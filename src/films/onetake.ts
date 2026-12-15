@@ -4,11 +4,13 @@
 // to the whole map and a stamp with the PR's state.
 import type { Analysis } from '../types.js';
 import type { Theme } from '../theme.js';
-import { KIND_LABEL, MONO, displayStack, esc, filmPage, hunkRows, palette, stateWord } from './shell.js';
+import { KIND_LABEL, MONO, displayStack, esc, filmPage, hunkRows, palette, stateWord, type CueTime } from './shell.js';
 
 const CODE_ROWS = 12;
 const CODE_CHARS = 92;
 const MAX_FILES = 5;
+
+export const ONETAKE_CUES: CueTime[] = [[0, 0], [1, 3600], [2, 5600], [3, 10600], [4, 13000]];
 
 const JS = `
   var world = document.getElementById('world'), stamp = document.getElementById('stamp'), code = document.getElementById('code');

@@ -80,7 +80,7 @@ node dist/index.js <pr-url> <pr-url> <pr-url> --out-dir reels/
 | `--json <file>` | Write the extracted analysis JSON to a file |
 | `--out-dir <dir>` | One set of files per PR: `<owner>-<repo>-<n>.mp4`, `.json`, `.txt` (post), `.vtt` (captions) and `.pr.json` (saved PR data). Needed for more than one PR |
 | `--post <file>` | Write a short plain-text post (what, size, highlights, why, link) to paste where you share the video |
-| `--captions <file>` | Write captions for the silent video, one per beat, timed to the beat cuts (`.vtt` or `.srt`) |
+| `--captions <file>` | Write captions for the silent video, one per beat, timed to what the chosen style shows (`.vtt` or `.srt`) |
 | `--no-render` | Fetch + analyse + print JSON only; skip the MP4 |
 | `--hunk <path[:N]>` | Show this file's best hunk, or its Nth, instead of the automatic pick. A unique ending of the path is enough (`body.ts`) |
 | `--ignore <glob>` | Leave matching files out of the hunk, key files and highlights (they still count in the diffstat). Repeatable |
@@ -124,7 +124,8 @@ https://github.com/sindresorhus/ky/pull/881
 
 `--captions` writes one caption per beat, saying in words what that beat shows, so the silent video
 reads well with the sound off and is accessible to screen-reader users. Captions use the same beat
-cuts as the scene, so they stay in sync.
+cuts as the scene, so they stay in sync. A film shows the same facts in its own order and time, so
+its captions follow the film and leave out any beat it does not show.
 
 Several PR urls (or several `--raw` files) make one video each into `--out-dir`. One PR that fails,
 say a deleted or private one, is reported and skipped; the run exits with code 1 if any failed.
@@ -194,7 +195,7 @@ itself, so the video could only be about this change:
 
 | Film | The idea |
 |---|---|
-| `rewrite` | The real before-code of the most balanced hunk rewrites itself: removed tokens burn away, kept tokens glide to their new places, new tokens assemble from the dust. Then the code breaks into dots that swarm into the title, and the numbers and the reason land. |
+| `rewrite` | The real before-code of the signature hunk (or, when that is not among the key files, the most balanced one) rewrites itself: removed tokens burn away, kept tokens glide to their new places, new tokens assemble from the dust. Then the code breaks into dots that swarm into the title, and the numbers and the reason land. |
 | `city` | Every line of the diff is a building and every file a district. Removed lines sink into the ground, added lines rise lit, and the camera circles the city and swoops over the biggest district before the title lands over the sky. |
 | `fingerprint` | Every changed line becomes a strand of light: additions grow outward, removals curl into the core. The flow field is seeded by the PR, so no two PRs draw the same mark. It ends as a poster: the mark beside the title, files and reason. |
 | `frontpage` | The PR spins in as a newspaper front page. The camera reads the headline, a photo of the signature hunk and the file table, then a stamp with the PR's state lands. Every word on the page comes from the PR: facts built from its numbers, plus prose it added to docs or comments. |

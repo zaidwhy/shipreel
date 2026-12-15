@@ -3,7 +3,7 @@
 // then the finished code breaks into dots that swarm into the PR title.
 import type { Analysis } from '../types.js';
 import type { Theme } from '../theme.js';
-import { filmPage, palette, patchHunks, stateWord, type DiffLine } from './shell.js';
+import { filmPage, palette, patchHunks, stateWord, type DiffLine, type CueTime } from './shell.js';
 
 const MAX_ROWS = 16;
 const FOLD_AT = 62;
@@ -19,6 +19,11 @@ interface Pick {
 // A hunk that both removes and adds shows the rewrite best; a small one stays readable.
 export function pickRewriteHunk(a: Analysis): Pick | null {
   let best: { score: number; pick: Pick } | null = null;
+  // The signature hunk is the change the PR is about (and the one --hunk names), so it wins
+  // whenever its file is among the key files; balance only decides when it is not.
+  const sig = a.signatureHunk;
+  const sigLine = sig && (sig.after.find((_, i) => sig.afterChanged[i]) ?? sig.before.find((_, i) => sig.beforeChanged[i]));
+  const sigText = sigLine?.replace(/\t/g, '  ');
   for (const f of a.topFiles) {
     for (const hunk of patchHunks(f.patch)) {
       const changed = hunk.map((l, i) => (l.kind === 'ctx' ? -1 : i)).filter((i) => i >= 0);
@@ -28,7 +33,8 @@ export function pickRewriteHunk(a: Analysis): Pick | null {
       const adds = win.filter((l) => l.kind === 'add').length;
       const dels = win.filter((l) => l.kind === 'del').length;
       // balance matters more than size: three lines out and three in beats one in and nine out
-      const score = (adds && dels ? 1000 : 0) + Math.min(adds, dels) * 20 + Math.min(adds + dels, 12) * 5 - Math.max(0, win.length - 12);
+      const isSig = f.filename === sig?.file && sigText !== undefined && hunk.some((l) => l.kind !== 'ctx' && l.text === sigText);
+      const score = (isSig ? 10000 : 0) + (adds && dels ? 1000 : 0) + Math.min(adds, dels) * 20 + Math.min(adds + dels, 12) * 5 - Math.max(0, win.length - 12);
       if (!best || score > best.score) {
         best = {
           score,
@@ -58,6 +64,8 @@ function fold(l: DiffLine): DiffLine[] {
   const pad = l.text.match(/^ */)![0] + '    ';
   return [{ kind: l.kind, text: l.text.slice(0, cut + 1) }, ...fold({ kind: l.kind, text: pad + l.text.slice(cut + 2) })];
 }
+
+export const REWRITE_CUES: CueTime[] = [[2, 2900], [0, 12500], [1, 14600], [4, 16000]];
 
 const JS = `
   var P = DATA.hunk, T_DOTS = 11000;

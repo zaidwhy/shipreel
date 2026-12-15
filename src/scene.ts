@@ -3,16 +3,16 @@
 // auto-plays on a rAF loop when opened directly in a browser (preview).
 // Every motion is a pure function of t and a per-PR seed: no CSS transitions
 // or keyframes, so frame N renders identically on every run and frame rate.
-import type { Analysis, Hunk } from './types.js';
+import type { Analysis, Hunk, TemplateKind } from './types.js';
 import { langForFile } from './lang.js';
-import { buildCity } from './films/city.js';
-import { buildDepth } from './films/depth.js';
-import { buildFingerprint } from './films/fingerprint.js';
-import { buildFrontPage } from './films/frontpage.js';
-import { buildOneTake } from './films/onetake.js';
-import { buildPen } from './films/pen.js';
-import { buildRewrite } from './films/rewrite.js';
-import { KIND_LABEL } from './films/shell.js';
+import { CITY_CUES, buildCity } from './films/city.js';
+import { buildDepth, depthCues } from './films/depth.js';
+import { FINGERPRINT_CUES, buildFingerprint } from './films/fingerprint.js';
+import { FRONTPAGE_CUES, buildFrontPage } from './films/frontpage.js';
+import { ONETAKE_CUES, buildOneTake } from './films/onetake.js';
+import { PEN_CUES, buildPen } from './films/pen.js';
+import { REWRITE_CUES, buildRewrite } from './films/rewrite.js';
+import { KIND_LABEL, type CueTime } from './films/shell.js';
 import { DEFAULT_THEME, STYLES, luminance, type SceneStyle, type StyleChoice, type Theme } from './theme.js';
 
 export const SCENE_DURATION_MS = 20000;
@@ -30,6 +30,21 @@ const FILMS: Record<FilmStyle, FilmBuilder> = {
   pen: buildPen,
   depth: buildDepth,
 };
+
+// When each caption's beat is on screen. The looks cut at BEAT_CUTS; each film shows the
+// same facts in its own order and time, and lists only the ones it shows.
+export function cueTimes(style: SceneStyle, a: Analysis): CueTime[] {
+  switch (style) {
+    case 'rewrite': return REWRITE_CUES;
+    case 'city': return CITY_CUES;
+    case 'fingerprint': return FINGERPRINT_CUES;
+    case 'frontpage': return FRONTPAGE_CUES;
+    case 'onetake': return ONETAKE_CUES;
+    case 'pen': return PEN_CUES;
+    case 'depth': return depthCues(a);
+    default: return BEAT_CUTS.map((ms, beat): CueTime => [beat, ms]);
+  }
+}
 
 const CHAPTERS = ['WHAT', 'SIZE', 'CHANGE', 'FILES', 'WHY'];
 

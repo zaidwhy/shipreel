@@ -116,7 +116,7 @@ Output:
   --html <file>      Also write the raw HTML scene (open it in a browser to preview)
   --json <file>      Write the extracted analysis JSON to this file
   --post <file>      Write a short post to paste where you share the video
-  --captions <file>  Write captions for the silent video, one per beat (.vtt or .srt)
+  --captions <file>  Write captions for the silent video, one per beat, timed to the style (.vtt or .srt)
   --no-render        Fetch + analyse + print JSON only, skip the MP4
 
 What the video shows:
@@ -289,7 +289,7 @@ async function makeOne(loaded: Loaded, args: Args, out: Outputs, opts: PickOptio
   const json = JSON.stringify(analysis, null, 2);
   if (out.json) write(out.json, json + '\n', 'analysis JSON');
   if (out.post) write(out.post, postText(analysis), 'post text');
-  if (out.captions) write(out.captions, captions(analysis, captionFormat(out.captions), SCENE_DURATION_MS), 'captions');
+  if (out.captions) write(out.captions, captions(analysis, captionFormat(out.captions), SCENE_DURATION_MS, style), 'captions');
 
   // Scene HTML (always buildable; written when asked or when rendering).
   const html = buildScene(analysis, { width: args.width, height: args.height, theme: picked.theme, style });

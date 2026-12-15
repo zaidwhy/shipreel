@@ -85,6 +85,10 @@ export function patchHunks(patch: string | undefined): DiffLine[][] {
   return hunks;
 }
 
+// A caption cue for one of the five beats (0 WHAT, 1 SIZE, 2 CHANGE, 3 FILES, 4 WHY) and when
+// the film shows it, on the 20s clock. Films list only the beats they show, in time order.
+export type CueTime = [beat: number, ms: number];
+
 export const KIND_LABEL: Record<TemplateKind, string> = {
   feature: 'NEW FEATURE',
   fix: 'BUG FIX',

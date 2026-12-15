@@ -3,7 +3,7 @@
 // camera circles the night city before the title lands over the sky.
 import type { Analysis } from '../types.js';
 import type { Theme } from '../theme.js';
-import { filmPage, palette, patchHunks } from './shell.js';
+import { filmPage, palette, patchHunks, type CueTime } from './shell.js';
 
 const MAX_DISTRICTS = 6;
 const MAX_BUILDINGS = 72; // per district: past this a district stops reading as a block
@@ -21,6 +21,8 @@ export function cityDistricts(a: Analysis) {
     return { name: f.filename, add: f.additions, del: f.deletions, lines: lines.slice(0, MAX_BUILDINGS) };
   });
 }
+
+export const CITY_CUES: CueTime[] = [[3, 2500], [0, 13000], [1, 14200], [4, 15600]];
 
 const JS = `
   var COLS = 6, GAPU = 2.6, blds = [], ox = 0, dist = [], maxRows = 1;
