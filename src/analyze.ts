@@ -2,6 +2,7 @@
 import type { RawPr } from './github.js';
 import type { Analysis, ChangedFile, LanguageSlice, PrRef } from './types.js';
 import { signatureHunk } from './diff.js';
+import { fileKind, KIND_WEIGHT, titleMatches, titleWords, type FileKind } from './classify.js';
 import { langForFile } from './lang.js';
 import { pickTemplate } from './template.js';
 
@@ -107,11 +108,57 @@ function buildLanguages(files: ChangedFile[]): LanguageSlice[] {
   return top;
 }
 
+// Up to `max` files that best explain the PR, in the order the key-files beat
+// shows them. The signature hunk's file leads. The rest are ranked by
+// kind weight x sqrt(changes) x title-word match in the path, and each pick
+// discounts later files of the same kind (x0.8 per file already picked), so
+// six test files cannot crowd out the source. Lock, generated, vendored,
+// minified and snapshot files only appear when there is room left over.
+export function pickKeyFiles(
+  files: ChangedFile[],
+  title: string,
+  signatureFile: string | null,
+  max = 6
+): ChangedFile[] {
+  const words = titleWords(title);
+  const scored = files.map((f, i) => {
+    const kind = fileKind(f.filename);
+    const changes = f.changes || f.additions + f.deletions;
+    const matched = titleMatches(words, f.filename).length;
+    const base =
+      (kind === 'noise' ? 0 : KIND_WEIGHT[kind]) *
+      Math.sqrt(Math.max(changes, 1)) *
+      (1 + 0.25 * Math.min(matched, 2));
+    return { f, i, kind, base };
+  });
+  const picked: typeof scored = [];
+  const lead = signatureFile ? scored.find((s) => s.f.filename === signatureFile) : undefined;
+  if (lead) picked.push(lead);
+  const perKind = new Map<FileKind, number>();
+  if (lead) perKind.set(lead.kind, 1);
+  const rest = scored.filter((s) => s !== lead);
+  while (picked.length < max && rest.length) {
+    let bestIdx = 0;
+    let bestVal = -1;
+    rest.forEach((s, idx) => {
+      const val = s.base * Math.pow(0.8, perKind.get(s.kind) ?? 0);
+      // Ties keep the file GitHub listed first, so the pick is deterministic.
+      if (val > bestVal) {
+        bestVal = val;
+        bestIdx = idx;
+      }
+    });
+    const [s] = rest.splice(bestIdx, 1);
+    picked.push(s);
+    perKind.set(s.kind, (perKind.get(s.kind) ?? 0) + 1);
+  }
+  return picked.map((s) => s.f);
+}
+
 export function analyze(ref: PrRef, url: string, raw: RawPr): Analysis {
   const { pr, files, commitCount } = raw;
-  const topFiles = [...files]
-    .sort((a, b) => b.changes - a.changes)
-    .slice(0, 6);
+  const hunk = signatureHunk(files, pr.title || '');
+  const topFiles = pickKeyFiles(files, pr.title || '', hunk?.file ?? null);
   const issue = linkedIssue(pr.body || '', ref);
   const first = firstBodyLine(pr.body || '');
   // If the first body line is itself just the issue reference, don't repeat it.
@@ -141,7 +188,7 @@ export function analyze(ref: PrRef, url: string, raw: RawPr): Analysis {
     deletions: pr.deletions ?? files.reduce((s, f) => s + f.deletions, 0),
     changedFiles: pr.changed_files ?? files.length,
     languages: buildLanguages(files),
-    signatureHunk: signatureHunk(files),
+    signatureHunk: hunk,
     topFiles,
     linkedIssue: issue?.ref ?? null,
     why,
