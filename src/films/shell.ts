@@ -1,7 +1,7 @@
 // The page every film shares: a 1920x1080 design stage fitted into the output
 // size, a palette, grain, the wordmark, and the deterministic seek contract.
 // Films draw from a seek(t) that is a pure function of t, authored on a 20s clock.
-import type { Analysis, TemplateKind } from '../types.js';
+import type { Analysis, Hunk, TemplateKind } from '../types.js';
 import { DEFAULT_THEME, luminance, type Theme } from '../theme.js';
 
 export const FILM_CLOCK_MS = 20000;
@@ -9,7 +9,7 @@ export const DESIGN_W = 1920;
 export const DESIGN_H = 1080;
 
 const SYSTEM = '"Segoe UI Variable Display", -apple-system, "Segoe UI", system-ui, Roboto, sans-serif';
-const MONO = '"JetBrains Mono", "Cascadia Code", "SF Mono", ui-monospace, Consolas, monospace';
+export const MONO = '"JetBrains Mono", "Cascadia Code", "SF Mono", ui-monospace, Consolas, monospace';
 
 // The films were designed on near-black with one neon accent. A theme key left at
 // GitHub's default takes the film's own colour; a key a brand theme sets wins.
@@ -85,6 +85,38 @@ export function patchHunks(patch: string | undefined): DiffLine[][] {
   return hunks;
 }
 
+export const KIND_LABEL: Record<TemplateKind, string> = {
+  feature: 'NEW FEATURE',
+  fix: 'BUG FIX',
+  refactor: 'REFACTOR',
+  docs: 'DOCS',
+  release: 'RELEASE',
+};
+
+export function displayStack(theme: Theme): string {
+  return theme.font ? `${theme.font}, ${SYSTEM}` : SYSTEM;
+}
+
+export interface HunkRow {
+  text: string;
+  on: boolean; // the changed line on this side of the hunk
+}
+
+// One side of the signature hunk cut to fit a code card: a window that starts just above the
+// first changed line, and lines cut with an ellipsis rather than wrapped. A hunk that only
+// removes has nothing to show on the after side, so it shows the before side.
+export function hunkRows(h: Hunk, maxRows: number, maxChars: number): { side: 'after' | 'before'; rows: HunkRow[] } {
+  const side = h.afterChanged.some(Boolean) ? 'after' : 'before';
+  const lines = side === 'after' ? h.after : h.before;
+  const changed = side === 'after' ? h.afterChanged : h.beforeChanged;
+  const first = Math.max(0, changed.indexOf(true) - 2);
+  const rows = lines.slice(first, first + maxRows).map((l, i) => {
+    const text = l.replace(/\t/g, '  ');
+    return { text: text.length > maxChars ? `${text.slice(0, maxChars - 1)}\u2026` : text, on: changed[first + i] };
+  });
+  return { side, rows };
+}
+
 export function stateWord(a: Analysis): string {
   return a.merged ? 'merged' : a.state;
 }
@@ -108,7 +140,7 @@ export function filmPage(o: FilmPageOpts): string {
   const k = Math.min(o.width / DESIGN_W, o.height / DESIGN_H);
   const ox = (o.width - DESIGN_W * k) / 2;
   const oy = (o.height - DESIGN_H * k) / 2;
-  const display = o.theme.font ? `${o.theme.font}, ${SYSTEM}` : SYSTEM;
+  const display = displayStack(o.theme);
   const rt = {
     W: DESIGN_W, H: DESIGN_H, VW: o.width, VH: o.height, K: k, OX: ox, OY: oy,
     CLOCK: FILM_CLOCK_MS, DUR: o.durationMs, SEED: seedOf(o.a), MARK: o.markAt ?? 17200,
@@ -150,6 +182,7 @@ ${o.body ?? '<canvas id="cv"></canvas>'}
   function inCubic(x) { return x * x * x; }
   function outBack(x) { var c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }
   function prog(t, a, d) { return clamp((t - a) / d); }
+  function track(k, t) { if (t <= k[0][0]) return k[0][1]; for (var i = 1; i < k.length; i++) if (t <= k[i][0]) return lerp(k[i - 1][1], k[i][1], ease((t - k[i - 1][0]) / (k[i][0] - k[i - 1][0]))); return k[k.length - 1][1]; }
   function lerp(a, b, p) { return a + (b - a) * p; }
   function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function hex(h) { h = h.replace('#', ''); if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }

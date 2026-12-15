@@ -1,4 +1,4 @@
-// Offline tests for the four film styles: what each takes from the PR, and what it refuses to invent.
+// Offline tests for the film styles: what each takes from the PR, and what it refuses to invent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze } from '../dist/analyze.js';
@@ -8,9 +8,10 @@ import { pickRewriteHunk } from '../dist/films/rewrite.js';
 import { frontPageCopy } from '../dist/films/frontpage.js';
 import { cityDistricts } from '../dist/films/city.js';
 import { strands } from '../dist/films/fingerprint.js';
+import { penTitle } from '../dist/films/pen.js';
 import { palette } from '../dist/films/shell.js';
 
-const FILMS = ['rewrite', 'city', 'fingerprint', 'frontpage'];
+const FILMS = ['rewrite', 'city', 'fingerprint', 'frontpage', 'onetake', 'pen', 'depth'];
 const file = (filename, patch, additions = 1, deletions = 1) => ({ filename, status: 'modified', additions, deletions, changes: additions + deletions, patch });
 const pr = (files, title = 'fix: handle empty bodies', body = 'Closes #3') =>
   analyze({ owner: 'acme', repo: 'w', number: 7 }, 'u', {
@@ -83,4 +84,35 @@ test('films keep their own neon on the default theme and follow a brand theme th
 test('films fit a non-16:9 size inside the frame instead of cropping', () => {
   const html = buildScene(pr([file('a.ts', '@@ -1,1 +1,1 @@\n-a()\n+b()')]), { width: 1080, height: 1920, style: 'frontpage' });
   assert.match(html, /transform: scale\(0\.5625\)/);
+});
+
+test('pen brings the branch back into main only for a merged PR', () => {
+  const files = [file('a.ts', '@@ -1,1 +1,1 @@\n-a()\n+b()')];
+  const merged = buildScene(pr(files), { width: 1920, height: 1080, style: 'pen' });
+  const open = buildScene(
+    analyze({ owner: 'acme', repo: 'w', number: 7 }, 'u', {
+      pr: { title: 'feat: draft', body: '', user: { login: 'dev', avatar_url: null }, merged: false, state: 'open' },
+      files,
+      commitCount: 1,
+    }),
+    { width: 1920, height: 1080, style: 'pen' },
+  );
+  assert.match(merged, /L 1340 540 C 1490 540 1490 760 1620 760/);
+  assert.match(merged, />MERGED</);
+  assert.doesNotMatch(open, /1490 760 1620 760/);
+  assert.match(open, />OPEN</);
+});
+
+test('pen keeps a long title to three lines and marks the cut', () => {
+  const lines = penTitle('add a very long feature title that keeps going well past anything that fits on three short lines of the frame');
+  assert.equal(lines.length, 3);
+  assert.ok(lines.every((l) => l.length <= 26), lines.join('|'));
+  assert.match(lines[2], /\u2026$/);
+});
+
+test('onetake erases the removed lines of a hunk that only deletes', () => {
+  const a = pr([file('a.ts', '@@ -1,3 +1,1 @@\n keep()\n-gone()\n-alsoGone()', 0, 2)]);
+  const html = buildScene(a, { width: 1920, height: 1080, style: 'onetake' });
+  assert.match(html, /"erase":true/);
+  assert.match(html, /data-full="gone\(\)">gone\(\)</);
 });

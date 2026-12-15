@@ -115,7 +115,7 @@ Four looks share the same five beats but differ in type, layout details, motion 
 
 ### Films
 
-Four more styles drop the five-beat layout. Each is built around one idea taken from the diff
+Seven more styles drop the five-beat layout. Each is built around one idea taken from the diff
 itself, so the video could only be about this change:
 
 | Film | The idea |
@@ -124,6 +124,9 @@ itself, so the video could only be about this change:
 | `city` | Every line of the diff is a building and every file a district. Removed lines sink into the ground, added lines rise lit, and the camera circles the city and swoops over the biggest district before the title lands over the sky. |
 | `fingerprint` | Every changed line becomes a strand of light: additions grow outward, removals curl into the core. The flow field is seeded by the PR, so no two PRs draw the same mark. It ends as a poster: the mark beside the title, files and reason. |
 | `frontpage` | The PR spins in as a newspaper front page. The camera reads the headline, a photo of the signature hunk and the file table, then a stamp with the PR's state lands. Every word on the page comes from the PR: facts built from its numbers, plus prose it added to docs or comments. |
+| `onetake` | The PR is laid out as cards on one large world and a single camera move with no cuts reads it: title, numbers, the code (the changed lines type themselves as the camera follows the cursor), files and reason, then a pull back to the whole map and a stamp. |
+| `pen` | One pen of light draws the PR as git history: along main, out into the branch with a node per commit, and back into main only if it was merged. The same light writes the title; the numbers, files and reason land beside the line. |
+| `depth` | The title's words come out of the distance and fly through the lens. The hunk stands as two layers, before behind after, and the camera orbits them while the new lines light up; then the numbers, files and reason come forward. |
 
 The films keep their own near-black and neon on the default theme. A brand theme's colours
 win key by key: any colour the theme sets replaces the film's, any it leaves alone keeps it.
@@ -188,7 +191,7 @@ src/
   template.ts   rule-based template selection
   lang.ts       extension -> language + colour
   scene.ts      HTML scene builder + deterministic seek()
-  films/        the four film styles on a shared canvas shell
+  films/        the seven film styles on a shared shell
   theme.ts      theme parsing, validation and contrast check
   render.ts     puppeteer-core + ffmpeg -> MP4
   types.ts      shared shapes

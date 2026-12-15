@@ -112,3 +112,15 @@ HyperFrames is available on this machine but is not required. The render step is
   frames checked for the rewrite hunk pick (source/utils/body.ts, +3 -4) and the frontpage stamp.
 - Not verified: light themes on the films, max quality, a rendered vertical size (only the fit
   transform is unit-tested).
+
+## 2026-12-16 three more films
+
+- `onetake` (one camera move with no cuts over cards of the whole PR, the changed lines
+  typing themselves), `pen` (a pen of light draws the PR as git history; the branch rejoins
+  main only when merged) and `depth` (title words fly out of the distance, the hunk as two
+  orbiting layers). Built from the first three drafts, stretched to the 20 s clock, and on the
+  shared shell. `auto` now spreads across eleven styles.
+- Verified: `npm test` 38/38; no page errors in all three on ky#881, on it with no patch,
+  and on it as an open PR; frames checked for each; CLI renders on ky#881 at standard quality
+  (1920x1080, 600 frames, 20.0 s; 52 to 55 s each).
+- Not verified: light themes, max quality, a rendered vertical size.

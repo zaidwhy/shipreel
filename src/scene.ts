@@ -3,31 +3,30 @@
 // auto-plays on a rAF loop when opened directly in a browser (preview).
 // Every motion is a pure function of t and a per-PR seed: no CSS transitions
 // or keyframes, so frame N renders identically on every run and frame rate.
-import type { Analysis, Hunk, TemplateKind } from './types.js';
+import type { Analysis, Hunk } from './types.js';
 import { langForFile } from './lang.js';
 import { buildCity } from './films/city.js';
+import { buildDepth } from './films/depth.js';
 import { buildFingerprint } from './films/fingerprint.js';
 import { buildFrontPage } from './films/frontpage.js';
+import { buildOneTake } from './films/onetake.js';
+import { buildPen } from './films/pen.js';
 import { buildRewrite } from './films/rewrite.js';
+import { KIND_LABEL } from './films/shell.js';
 import { DEFAULT_THEME, STYLES, luminance, type SceneStyle, type StyleChoice, type Theme } from './theme.js';
 
 export const SCENE_DURATION_MS = 20000;
 
-type FilmStyle = 'rewrite' | 'city' | 'fingerprint' | 'frontpage';
+type FilmStyle = 'rewrite' | 'city' | 'fingerprint' | 'frontpage' | 'onetake' | 'pen' | 'depth';
 type FilmBuilder = (a: Analysis, o: { width: number; height: number; durationMs: number; theme: Theme }) => string;
 const FILMS: Record<FilmStyle, FilmBuilder> = {
   rewrite: buildRewrite,
   city: buildCity,
   fingerprint: buildFingerprint,
   frontpage: buildFrontPage,
-};
-
-const LABELS: Record<TemplateKind, string> = {
-  feature: 'NEW FEATURE',
-  fix: 'BUG FIX',
-  refactor: 'REFACTOR',
-  docs: 'DOCS',
-  release: 'RELEASE',
+  onetake: buildOneTake,
+  pen: buildPen,
+  depth: buildDepth,
 };
 
 const CHAPTERS = ['WHAT', 'SIZE', 'CHANGE', 'FILES', 'WHY'];
@@ -190,7 +189,7 @@ export function buildScene(
   const style = opts.style ?? 'cinematic';
   const film = FILMS[style as FilmStyle];
   if (film) return film(a, { width: opts.width, height: opts.height, durationMs: opts.durationMs ?? SCENE_DURATION_MS, theme });
-  const label = LABELS[a.template];
+  const label = KIND_LABEL[a.template];
   const font = style === 'terminal' ? MONO_FONT : theme.font ? `${theme.font}, ${SYSTEM_FONT}` : SYSTEM_FONT;
   const look = style as Exclude<SceneStyle, FilmStyle>;
   const display = theme.font ? `${theme.font}, ${DISPLAY_FONT[look]}` : DISPLAY_FONT[look];

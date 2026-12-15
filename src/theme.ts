@@ -4,8 +4,8 @@
 import type { TemplateKind } from './types.js';
 
 // Looks differ in type, layout details, motion and transitions, not only colour.
-// The last four are films: each is built around one idea drawn from the diff itself.
-export const STYLES = ['cinematic', 'editorial', 'terminal', 'poster', 'rewrite', 'city', 'fingerprint', 'frontpage'] as const;
+// The last seven are films: each is built around one idea drawn from the diff itself.
+export const STYLES = ['cinematic', 'editorial', 'terminal', 'poster', 'rewrite', 'city', 'fingerprint', 'frontpage', 'onetake', 'pen', 'depth'] as const;
 export type SceneStyle = (typeof STYLES)[number];
 // 'auto' picks a look from the repo name: stable for one repo, different across repos.
 export type StyleChoice = SceneStyle | 'auto';
