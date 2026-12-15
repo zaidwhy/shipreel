@@ -59,6 +59,7 @@ node dist/index.js <pr-url> --json out.json --no-render
 | `--no-render` | Fetch + analyse + print JSON only; skip the MP4 |
 | `--fps <n>` | Frames per second (default 30) |
 | `--size <WxH>` | Frame size (default `1920x1080`) |
+| `--theme <file>` | Theme JSON; `--theme default` forces the built-in dark theme |
 
 The full analysis JSON is always printed to stdout, so `--no-render` doubles as a "what did you extract?" inspector.
 
@@ -94,6 +95,33 @@ Every pick comes with a human-readable reason (printed in the run summary).
 
 **Rendering.** The HTML scene exposes `window.__seek(ms)`, so the renderer sets each frame's time deterministically, screenshots it, and pipes the PNG straight into ffmpeg - no intermediate frame files touch the disk. Open the `--html` output in any browser to watch the same scene auto-play.
 
+## Themes
+
+A repo can make its videos match its branding by committing a `.shipreel.json` at its root.
+ShipReel reads it from the repo's default branch, so a pull request from a fork cannot restyle
+the upstream's video. `--theme <file>` overrides it for one run.
+
+```json
+{
+  "background": "#fafaf7", "surface": "#efeee8", "border": "#d6d3c9",
+  "text": "#1c1b18", "muted": "#5f5b52", "added": "#1f7a3a", "removed": "#b42318",
+  "accent": { "feature": "#1f7a3a", "fix": "#b42318", "refactor": "#6b3fa0", "docs": "#1e4fbf", "release": "#8a5a00" },
+  "font": "IBM Plex Sans, Helvetica",
+  "wordmark": "ACME"
+}
+```
+
+Every key is optional and falls back to the dark default. `accent` takes one colour for every PR
+type or a map by type. Colours must be hex, and font names may use only letters, digits, spaces
+and hyphens. The font has to be installed where the render runs. Unknown keys are refused, so a
+typo shows up as an error.
+
+ShipReel won't render a palette you can't read: `text` needs a 4.5:1 contrast against `background`,
+and `muted`, `added`, `removed` and every accent need 3:1. A light background therefore needs its
+own accents, because the default ones are too pale on white. A bad `--theme` file stops the run
+with the failing field and its ratio. A bad `.shipreel.json` in someone else's repo only prints a
+warning and falls back to the default.
+
 ## Project layout
 
 ```
@@ -105,6 +133,7 @@ src/
   template.ts   rule-based template selection
   lang.ts       extension -> language + colour
   scene.ts      HTML scene builder + deterministic seek()
+  theme.ts      theme parsing, validation and contrast check
   render.ts     puppeteer-core + ffmpeg -> MP4
   types.ts      shared shapes
 ```

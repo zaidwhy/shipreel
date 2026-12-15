@@ -3,16 +3,19 @@
 // auto-plays on a rAF loop when opened directly in a browser (preview).
 import type { Analysis, Hunk, TemplateKind } from './types.js';
 import { langForFile } from './lang.js';
+import { DEFAULT_THEME, type Theme } from './theme.js';
 
 export const SCENE_DURATION_MS = 20000;
 
-const ACCENTS: Record<TemplateKind, { color: string; label: string }> = {
-  feature: { color: '#3fb950', label: 'NEW FEATURE' },
-  fix: { color: '#f85149', label: 'BUG FIX' },
-  refactor: { color: '#a371f7', label: 'REFACTOR' },
-  docs: { color: '#58a6ff', label: 'DOCS' },
-  release: { color: '#d29922', label: 'RELEASE' },
+const LABELS: Record<TemplateKind, string> = {
+  feature: 'NEW FEATURE',
+  fix: 'BUG FIX',
+  refactor: 'REFACTOR',
+  docs: 'DOCS',
+  release: 'RELEASE',
 };
+
+const SYSTEM_FONT = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif';
 
 function esc(s: string): string {
   return String(s)
@@ -77,12 +80,14 @@ function filesList(a: Analysis): string {
 
 export function buildScene(
   a: Analysis,
-  opts: { width: number; height: number; durationMs?: number } = {
+  opts: { width: number; height: number; durationMs?: number; theme?: Theme } = {
     width: 1920,
     height: 1080,
   }
 ): string {
-  const accent = ACCENTS[a.template];
+  const theme = opts.theme ?? DEFAULT_THEME;
+  const label = LABELS[a.template];
+  const font = theme.font ? `${theme.font}, ${SYSTEM_FONT}` : SYSTEM_FONT;
   const duration = opts.durationMs ?? SCENE_DURATION_MS;
   const stateBadge = a.merged ? 'merged' : a.state;
   const avatar = a.authorAvatar
@@ -95,73 +100,75 @@ export function buildScene(
 <meta charset="utf-8" />
 <title>ShipReel - ${esc(a.repoFull)} #${a.ref.number}</title>
 <style>
-  :root { --accent: ${accent.color}; --w: ${opts.width}px; --h: ${opts.height}px; }
+  :root { --accent: ${theme.accent[a.template]}; --w: ${opts.width}px; --h: ${opts.height}px;
+    --bg: ${theme.background}; --surface: ${theme.surface}; --border: ${theme.border};
+    --text: ${theme.text}; --muted: ${theme.muted}; --added: ${theme.added}; --removed: ${theme.removed}; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: var(--w); height: var(--h); background: #0d1117; overflow: hidden; }
+  html, body { width: var(--w); height: var(--h); background: var(--bg); overflow: hidden; }
   body {
-    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
-    color: #e6edf3;
+    font-family: ${font};
+    color: var(--text);
     -webkit-font-smoothing: antialiased;
   }
   .stage { position: relative; width: var(--w); height: var(--h);
-    background: radial-gradient(1200px 700px at 50% 18%, #161b22 0%, #0d1117 70%); }
+    background: radial-gradient(1200px 700px at 50% 18%, var(--surface) 0%, var(--bg) 70%); }
   .beat { position: absolute; inset: 0; display: flex; flex-direction: column;
     justify-content: center; padding: 9% 10%; opacity: 0; will-change: opacity, transform; }
   .kicker { font-size: 26px; font-weight: 800; letter-spacing: 6px;
     color: var(--accent); margin-bottom: 26px; }
   h1 { font-size: 78px; font-weight: 800; line-height: 1.08; letter-spacing: -1.5px; max-width: 95%; }
   .chips { display: flex; gap: 18px; margin-top: 48px; flex-wrap: wrap; }
-  .chip { display: flex; align-items: center; gap: 12px; background: #161b22;
-    border: 1px solid #30363d; border-radius: 999px; padding: 12px 22px; font-size: 28px; }
+  .chip { display: flex; align-items: center; gap: 12px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 999px; padding: 12px 22px; font-size: 28px; }
   .avatar { width: 40px; height: 40px; border-radius: 50%; }
   .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
 
   /* beat 2 diffstat */
   .diffstat { font-size: 120px; font-weight: 800; letter-spacing: -2px; }
-  .diffstat .plus { color: #3fb950; }
-  .diffstat .minus { color: #f85149; }
-  .substat { font-size: 36px; color: #8b949e; margin-top: 10px; }
+  .diffstat .plus { color: var(--added); }
+  .diffstat .minus { color: var(--removed); }
+  .substat { font-size: 36px; color: var(--muted); margin-top: 10px; }
   .lang-bar { display: flex; height: 26px; border-radius: 8px; overflow: hidden;
-    margin-top: 54px; background: #21262d; width: 100%; }
+    margin-top: 54px; background: var(--border); width: 100%; }
   .lang-seg { width: 0; height: 100%; }
-  .legend { display: flex; gap: 26px; margin-top: 26px; flex-wrap: wrap; font-size: 26px; color: #c9d1d9; }
+  .legend { display: flex; gap: 26px; margin-top: 26px; flex-wrap: wrap; font-size: 26px; color: var(--text); }
   .legend-item, .file-stat { display: flex; align-items: center; gap: 10px; }
   .dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
 
   /* beat 3 hunk */
   .section-title { font-size: 30px; font-weight: 700; letter-spacing: 3px; color: var(--accent);
     text-transform: uppercase; margin-bottom: 26px; }
-  .hunk-file { font-size: 30px; color: #8b949e; margin-bottom: 20px; }
+  .hunk-file { font-size: 30px; color: var(--muted); margin-bottom: 20px; }
   .hunk-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-  .hunk-col { background: #0b0f14; border: 1px solid #30363d; border-radius: 12px; overflow: hidden; }
+  .hunk-col { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
   .hunk-tag { font-size: 22px; font-weight: 700; letter-spacing: 2px; padding: 12px 18px;
     text-transform: uppercase; }
-  .rm-tag { color: #f85149; background: rgba(248,81,73,0.08); }
-  .ad-tag { color: #3fb950; background: rgba(63,185,80,0.08); }
+  .rm-tag { color: var(--removed); background: color-mix(in srgb, var(--removed) 8%, transparent); }
+  .ad-tag { color: var(--added); background: color-mix(in srgb, var(--added) 8%, transparent); }
   .code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 22px;
     line-height: 1.5; padding: 16px 18px; white-space: pre-wrap; word-break: break-word; }
   .ln { white-space: pre-wrap; }
-  .ln.rm { color: #ffa198; } .ln.ad { color: #7ee787; }
-  .hunk-empty { font-size: 34px; color: #8b949e; }
+  .ln.rm { color: var(--removed); } .ln.ad { color: var(--added); }
+  .hunk-empty { font-size: 34px; color: var(--muted); }
 
   /* beat 4 files */
   .file-list { list-style: none; margin-top: 8px; }
   .file-row { display: flex; align-items: center; gap: 18px; font-size: 34px;
-    padding: 16px 0; border-bottom: 1px solid #21262d; }
+    padding: 16px 0; border-bottom: 1px solid var(--border); }
   .file-path { font-family: ui-monospace, Consolas, monospace; flex: 1;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .file-stat { font-size: 28px; }
-  .file-stat .plus { color: #3fb950; } .file-stat .minus { color: #f85149; }
+  .file-stat .plus { color: var(--added); } .file-stat .minus { color: var(--removed); }
 
   /* beat 5 why */
   .why-text { font-size: 56px; font-weight: 700; line-height: 1.2; max-width: 92%; }
   .why-foot { display: flex; align-items: center; gap: 16px; margin-top: 54px;
-    font-size: 30px; color: #8b949e; }
-  .badge { background: var(--accent); color: #0d1117; font-weight: 800; border-radius: 999px;
+    font-size: 30px; color: var(--muted); }
+  .badge { background: var(--accent); color: var(--bg); font-weight: 800; border-radius: 999px;
     padding: 8px 20px; font-size: 26px; text-transform: uppercase; letter-spacing: 1px; }
 
   .progress { position: absolute; left: 0; bottom: 0; height: 8px; width: 0; background: var(--accent); }
-  .brand { position: absolute; right: 44px; bottom: 32px; font-size: 24px; color: #484f58;
+  .brand { position: absolute; right: 44px; bottom: 32px; font-size: 24px; color: var(--muted); opacity: 0.55;
     letter-spacing: 3px; font-weight: 700; }
 </style>
 </head>
@@ -169,7 +176,7 @@ export function buildScene(
 <div class="stage">
   <!-- Beat 1: WHAT -->
   <section class="beat" data-beat="0">
-    <div class="kicker">${accent.label}</div>
+    <div class="kicker">${label}</div>
     <h1>${esc(a.whatSentence)}</h1>
     <div class="chips">
       <div class="chip mono">${esc(a.repoFull)} #${a.ref.number}</div>
@@ -207,7 +214,7 @@ export function buildScene(
   </section>
 
   <div class="progress"></div>
-  <div class="brand">SHIPREEL</div>
+  <div class="brand">${esc(theme.wordmark)}</div>
 </div>
 
 <script>

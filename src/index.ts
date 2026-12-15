@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 // ShipReel CLI: turn a GitHub PR into a short, silent explainer video.
 //   shipreel <github-pr-url> --out demo.mp4
-import { writeFileSync } from 'node:fs';
-import { parsePrUrl, fetchPr } from './github.js';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { parsePrUrl, fetchPr, fetchRepoTheme, REPO_THEME_PATH } from './github.js';
+import { DEFAULT_THEME, parseTheme, type Theme } from './theme.js';
 import { analyze } from './analyze.js';
 import { buildScene, SCENE_DURATION_MS } from './scene.js';
 import { renderToMp4 } from './render.js';
-import type { Analysis } from './types.js';
+import type { Analysis, PrRef } from './types.js';
 
 interface Args {
   url?: string;
   out?: string;
   html?: string;
   json?: string;
+  theme?: string;
   fps: number;
   width: number;
   height: number;
@@ -26,6 +28,7 @@ function parseArgs(argv: string[]): Args {
     if (t === '--out') a.out = argv[++i];
     else if (t === '--html') a.html = argv[++i];
     else if (t === '--json') a.json = argv[++i];
+    else if (t === '--theme') a.theme = argv[++i];
     else if (t === '--fps') a.fps = Number(argv[++i]);
     else if (t === '--no-render') a.render = false;
     else if (t === '--size') {
@@ -53,6 +56,9 @@ Options:
   --no-render        Fetch + analyse + print JSON only, skip the MP4
   --fps <n>          Frames per second (default 30)
   --size <WxH>       Frame size (default 1920x1080)
+  --theme <file>     Theme JSON (colours, font, wordmark). Without it the repo's
+                     own ${REPO_THEME_PATH} is used if present; --theme default
+                     forces the built-in dark theme.
 
 The extracted analysis JSON is always printed to stdout.`);
 }
@@ -68,25 +74,45 @@ function summary(a: Analysis): void {
   );
 }
 
+// Precedence: --theme file > the repo's own theme file > built-in default.
+// A bad local file is an error (you wrote it); a bad repo file only warns,
+// because a stranger's typo should not stop your render.
+async function resolveTheme(args: Args, ref: PrRef): Promise<{ theme: Theme; source: string }> {
+  if (args.theme === 'default') return { theme: DEFAULT_THEME, source: 'built-in default' };
+  if (args.theme) {
+    return { theme: parseTheme(readFileSync(args.theme, 'utf8'), args.theme), source: args.theme };
+  }
+  const where = `${ref.owner}/${ref.repo}:${REPO_THEME_PATH}`;
+  try {
+    const text = await fetchRepoTheme(ref);
+    if (text === null) return { theme: DEFAULT_THEME, source: 'built-in default' };
+    return { theme: parseTheme(text, where), source: where };
+  } catch (err: any) {
+    console.error(`Warning: ignoring repo theme (${err?.message || err}); using the built-in default.`);
+    return { theme: DEFAULT_THEME, source: 'built-in default' };
+  }
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (!args.url) { usage(); process.exit(args.url === undefined ? 1 : 0); }
 
   const ref = parsePrUrl(args.url!);
   console.error(`Fetching ${ref.owner}/${ref.repo} #${ref.number} ...`);
-  const raw = await fetchPr(ref);
+  const [raw, picked] = await Promise.all([fetchPr(ref), resolveTheme(args, ref)]);
   const analysis = analyze(ref, args.url!, raw);
 
   // Core value: print the extracted analysis JSON.
   console.log(JSON.stringify(analysis, null, 2));
   summary(analysis);
+  console.error(`  theme    : ${picked.source}\n`);
   if (args.json) {
     writeFileSync(args.json, JSON.stringify(analysis, null, 2));
     console.error(`Wrote analysis JSON -> ${args.json}`);
   }
 
   // Scene HTML (always buildable; written when asked or when rendering).
-  const html = buildScene(analysis, { width: args.width, height: args.height });
+  const html = buildScene(analysis, { width: args.width, height: args.height, theme: picked.theme });
   if (args.html) {
     writeFileSync(args.html, html);
     console.error(`Wrote scene HTML -> ${args.html}`);

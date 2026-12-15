@@ -50,3 +50,16 @@ HyperFrames is available on this machine but is not required. The render step is
 - Tests: `npm test` builds and runs 10 offline tests (issue links, why line, template choice,
   title sentence, signature hunk). No network needed.
 - Not decided: license and whether to publish on github.com/zaidwhy (Zaid's call).
+
+## 2026-12-15 themes
+
+- A theme JSON (colours, font, wordmark) from `--theme <file>` or the repo's own `.shipreel.json`
+  (default branch), else the built-in dark theme. Palettes below 4.5:1 (text) or 3:1 (muted, diff,
+  accents) contrast against the background are refused.
+- Verified: `npm test` 18/18 (8 new theme tests). ky#881 rendered with the default theme
+  (no `.shipreel.json` in ky, so the 404 fallback ran) and with a light theme; frames checked.
+  A `--theme` file with `text: #222` exits with "contrast 1.19:1, needs at least 4.5:1".
+- Not verified: a live repo that has a `.shipreel.json` (none exists yet), so the found-file
+  path of `fetchRepoTheme` has only been type-checked.
+- Default look changed slightly: code lines now use the diff colours instead of lighter tints,
+  and the code panel uses the background colour instead of a darker shade.

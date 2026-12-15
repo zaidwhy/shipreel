@@ -3,6 +3,9 @@
 import { Octokit } from '@octokit/rest';
 import { execFileSync } from 'node:child_process';
 import type { ChangedFile, PrRef } from './types.js';
+import { MAX_THEME_BYTES } from './theme.js';
+
+export const REPO_THEME_PATH = '.shipreel.json';
 
 const PR_URL_RE =
   /github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/i;
@@ -39,9 +42,32 @@ export interface RawPr {
   commitCount: number;
 }
 
+function client(): Octokit {
+  return new Octokit({ auth: resolveToken(), userAgent: 'shipreel/0.1.0' });
+}
+
+// The repo's own theme file on its default branch, read from the base repo so a
+// fork PR cannot restyle the upstream's video. null when the repo has none.
+export async function fetchRepoTheme(ref: PrRef): Promise<string | null> {
+  try {
+    const { data } = await client().repos.getContent({
+      owner: ref.owner,
+      repo: ref.repo,
+      path: REPO_THEME_PATH,
+    });
+    if (Array.isArray(data) || data.type !== 'file' || !('content' in data)) return null;
+    if (data.size > MAX_THEME_BYTES) {
+      throw new Error(`${REPO_THEME_PATH} is ${data.size} bytes, over the ${MAX_THEME_BYTES} byte limit`);
+    }
+    return Buffer.from(data.content, 'base64').toString('utf8');
+  } catch (err: any) {
+    if (err?.status === 404) return null;
+    throw err;
+  }
+}
+
 export async function fetchPr(ref: PrRef): Promise<RawPr> {
-  const auth = resolveToken();
-  const octokit = new Octokit({ auth, userAgent: 'shipreel/0.1.0' });
+  const octokit = client();
 
   // GET /repos/{o}/{r}/pulls/{n}
   const { data: pr } = await octokit.pulls.get({
