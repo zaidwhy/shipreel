@@ -63,3 +63,24 @@ HyperFrames is available on this machine but is not required. The render step is
   path of `fetchRepoTheme` has only been type-checked.
 - Default look changed slightly: code lines now use the diff colours instead of lighter tints,
   and the code panel uses the background colour instead of a darker shade.
+
+## 2026-12-15 visual pass and quality levels
+
+- Scene rebuilt as motion graphics: masked word reveals, staggered rises, blur-dissolve beat exits
+  with a 250 ms overlap, slow camera push per beat, drifting accent light and dot grid, vignette,
+  film grain, chapter counter and segmented progress. The count-up numbers are gone (a paused frame
+  now always shows the true value). Changed lines are highlighted and context dimmed, which needed
+  `beforeChanged` / `afterChanged` on the hunk; the 14-line window now opens two lines above the
+  first change instead of at the top of the hunk.
+- `--quality draft|standard|high|max`. Measured on ky#881, this laptop:
+
+  | Level | Output (ffprobe) | Size | Render time |
+  |---|---|---|---|
+  | draft | 1280x720, 24 fps, 480 frames | 0.36 MB | 34 s |
+  | standard | 1920x1080, 30 fps, 600 frames | 4.2 MB | 84 s |
+  | high | 1920x1080, 60 fps, 1200 frames | 7.5 MB | 162 s |
+  | max | 3840x2160, 60 fps, 1200 frames from 3600 sub-frames | 43.2 MB | 1333 s |
+
+  All four are 20.0 s and tagged bt709.
+- `npm test` 23/23. Not verified: playback on a phone or in a social upload (re-encode may
+  soften grain); motion blur is visible only as a slight softening of moving words.

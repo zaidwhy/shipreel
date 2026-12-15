@@ -22,6 +22,8 @@ export interface Hunk {
   newStart: number;
   before: string[]; // removed / context lines as they looked before
   after: string[]; // added / context lines as they look after
+  beforeChanged: boolean[]; // per before line: removed (true) or context (false)
+  afterChanged: boolean[]; // per after line: added (true) or context (false)
   addedCount: number;
   removedCount: number;
   score: number; // size + centrality weight used to pick the signature hunk

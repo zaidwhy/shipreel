@@ -6,7 +6,7 @@ import { parsePrUrl, fetchPr, fetchRepoTheme, REPO_THEME_PATH } from './github.j
 import { DEFAULT_THEME, parseTheme, type Theme } from './theme.js';
 import { analyze } from './analyze.js';
 import { buildScene, SCENE_DURATION_MS } from './scene.js';
-import { renderToMp4 } from './render.js';
+import { renderToMp4, frameCount, QUALITY, QUALITIES, type Quality } from './render.js';
 import type { Analysis, PrRef } from './types.js';
 
 interface Args {
@@ -15,20 +15,28 @@ interface Args {
   html?: string;
   json?: string;
   theme?: string;
-  fps: number;
+  fps?: number;
   width: number;
   height: number;
   render: boolean;
+  quality: Quality;
 }
 
 function parseArgs(argv: string[]): Args {
-  const a: Args = { fps: 30, width: 1920, height: 1080, render: true };
+  const a: Args = { width: 1920, height: 1080, render: true, quality: 'standard' };
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
     if (t === '--out') a.out = argv[++i];
     else if (t === '--html') a.html = argv[++i];
     else if (t === '--json') a.json = argv[++i];
     else if (t === '--theme') a.theme = argv[++i];
+    else if (t === '--quality') {
+      const q = argv[++i] as Quality;
+      if (!QUALITIES.includes(q)) {
+        throw new Error(`--quality must be one of ${QUALITIES.join(', ')}, got ${JSON.stringify(q)}`);
+      }
+      a.quality = q;
+    }
     else if (t === '--fps') a.fps = Number(argv[++i]);
     else if (t === '--no-render') a.render = false;
     else if (t === '--size') {
@@ -54,8 +62,13 @@ Options:
   --html <file>      Also write the raw HTML scene (open it in a browser to preview)
   --json <file>      Write the extracted analysis JSON to this file
   --no-render        Fetch + analyse + print JSON only, skip the MP4
-  --fps <n>          Frames per second (default 30)
-  --size <WxH>       Frame size (default 1920x1080)
+  --quality <level>  draft | standard | high | max (default standard)
+                       draft     720p 24fps, fast preview
+                       standard  1080p 30fps
+                       high      1080p 60fps
+                       max       4K 60fps with motion blur (slowest)
+  --fps <n>          Override the quality level's frame rate
+  --size <WxH>       Layout size (default 1920x1080); max renders it at 2x
   --theme <file>     Theme JSON (colours, font, wordmark). Without it the repo's
                      own ${REPO_THEME_PATH} is used if present; --theme default
                      forces the built-in dark theme.
@@ -112,19 +125,32 @@ async function main(): Promise<void> {
   }
 
   // Scene HTML (always buildable; written when asked or when rendering).
-  const html = buildScene(analysis, { width: args.width, height: args.height, theme: picked.theme });
+  const html = buildScene(analysis, {
+    width: args.width,
+    height: args.height,
+    theme: picked.theme,
+    grain: QUALITY[args.quality].grain,
+  });
   if (args.html) {
     writeFileSync(args.html, html);
     console.error(`Wrote scene HTML -> ${args.html}`);
   }
 
   if (args.out && args.render) {
-    console.error(`Rendering ${args.width}x${args.height} @ ${args.fps}fps -> ${args.out}`);
+    const preset = QUALITY[args.quality];
+    const fps = args.fps ?? preset.fps;
+    const outH = preset.outHeight ?? args.height * preset.pixelScale;
+    console.error(
+      `Rendering ${args.quality}: ${outH}p ${fps}fps` +
+      (preset.blurSamples > 1 ? `, motion blur x${preset.blurSamples}` : '') +
+      `, ${frameCount(SCENE_DURATION_MS, fps, preset)} frames -> ${args.out}`
+    );
     let lastPct = -1;
     await renderToMp4(html, {
       width: args.width,
       height: args.height,
-      fps: args.fps,
+      fps,
+      quality: preset,
       durationMs: SCENE_DURATION_MS,
       out: args.out,
       onProgress: (frame, total) => {

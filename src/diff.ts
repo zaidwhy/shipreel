@@ -21,6 +21,8 @@ export function parseHunks(file: ChangedFile): Hunk[] {
         newStart: Number(m[3]),
         before: [],
         after: [],
+        beforeChanged: [],
+        afterChanged: [],
         addedCount: 0,
         removedCount: 0,
         score: 0,
@@ -32,13 +34,17 @@ export function parseHunks(file: ChangedFile): Hunk[] {
     const body = line.slice(1);
     if (tag === '+') {
       current.after.push(body);
+      current.afterChanged.push(true);
       current.addedCount++;
     } else if (tag === '-') {
       current.before.push(body);
+      current.beforeChanged.push(true);
       current.removedCount++;
     } else if (tag === ' ') {
       current.before.push(body);
       current.after.push(body);
+      current.beforeChanged.push(false);
+      current.afterChanged.push(false);
     }
     // lines starting with '\' (e.g. "No newline at end of file") are ignored
   }
@@ -67,19 +73,29 @@ export function signatureHunk(files: ChangedFile[]): Hunk | null {
   }
   if (!best) return null;
   // Trim the displayed context to keep the before/after readable on screen.
+  const before = trimContext(best.before, best.beforeChanged);
+  const after = trimContext(best.after, best.afterChanged);
   return {
     ...best,
-    before: trimContext(best.before),
-    after: trimContext(best.after),
+    before: before.lines,
+    beforeChanged: before.changed,
+    after: after.lines,
+    afterChanged: after.changed,
   };
 }
 
-// Keep hunks readable: cap at 14 lines, drop leading/trailing blank context.
-function trimContext(lines: string[], max = 14): string[] {
-  let start = 0;
-  let end = lines.length;
-  while (start < end && lines[start].trim() === '') start++;
-  while (end > start && lines[end - 1].trim() === '') end--;
-  const sliced = lines.slice(start, end);
-  return sliced.length > max ? sliced.slice(0, max) : sliced;
+// Keep hunks readable: at most `max` lines, opening two lines above the first
+// changed line (a long hunk whose edit sits low would otherwise show only
+// context), with blank context dropped from both ends.
+function trimContext(
+  lines: string[],
+  changed: boolean[],
+  max = 14
+): { lines: string[]; changed: boolean[] } {
+  const first = changed.indexOf(true);
+  let start = first > 2 ? first - 2 : 0;
+  let end = Math.min(lines.length, start + max);
+  while (start < end && !changed[start] && lines[start].trim() === '') start++;
+  while (end > start && !changed[end - 1] && lines[end - 1].trim() === '') end--;
+  return { lines: lines.slice(start, end), changed: changed.slice(start, end) };
 }

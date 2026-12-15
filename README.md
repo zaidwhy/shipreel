@@ -10,13 +10,18 @@ No clone. No LLM. No voiceover. ShipReel reads the PR through the GitHub REST AP
 
 ## What it produces
 
-A ~20 second, 1080p, five-beat clip:
+A 20 second, five-beat clip (720p to 4K, see Quality):
 
 1. **The WHAT** - the PR title as a plain sentence, with the real `owner/repo #N` and author chip.
 2. **The diffstat** - `+N / -N`, file count, commit count, and a language-coloured bar.
-3. **The signature hunk** - the single most representative change, shown before / after.
-4. **Key files** - up to six changed paths with per-file `+/-` counts.
+3. **The signature hunk** - the single most representative change, shown before / after, with changed lines highlighted and context dimmed.
+4. **Key files** - up to six changed paths with per-file `+/-` counts and a bar sized to each file's share.
 5. **The WHY** - the linked issue (`Closes #N` when the body uses a closing keyword, `Refs #N` for a bare mention; `owner/repo#N` and issue URLs count too) or the first real line of the PR body.
+
+Words rise out of masks one at a time, each beat leaves in a blur dissolve as the next one
+builds, and the camera pushes in slowly through every beat. A chapter counter and a segmented
+progress bar frame the shot, and a film grain hides gradient banding after compression. Numbers
+are never counted up: a paused frame always shows the real value.
 
 The scene is silent and caption-only by design. The template (accent colour + label) is chosen from the change shape: `feature`, `fix`, `refactor`, `docs`, or `release`.
 
@@ -57,8 +62,9 @@ node dist/index.js <pr-url> --json out.json --no-render
 | `--html <file>` | Also write the raw HTML scene (self-contained, auto-plays in a browser) |
 | `--json <file>` | Write the extracted analysis JSON to a file |
 | `--no-render` | Fetch + analyse + print JSON only; skip the MP4 |
-| `--fps <n>` | Frames per second (default 30) |
-| `--size <WxH>` | Frame size (default `1920x1080`) |
+| `--quality <level>` | `draft`, `standard` (default), `high` or `max`; see below |
+| `--fps <n>` | Override the quality level's frame rate |
+| `--size <WxH>` | Layout size (default `1920x1080`); `max` renders it at 2x |
 | `--theme <file>` | Theme JSON; `--theme default` forces the built-in dark theme |
 
 The full analysis JSON is always printed to stdout, so `--no-render` doubles as a "what did you extract?" inspector.
@@ -94,6 +100,20 @@ PR url
 Every pick comes with a human-readable reason (printed in the run summary).
 
 **Rendering.** The HTML scene exposes `window.__seek(ms)`, so the renderer sets each frame's time deterministically, screenshots it, and pipes the PNG straight into ffmpeg - no intermediate frame files touch the disk. Open the `--html` output in any browser to watch the same scene auto-play.
+
+## Quality
+
+| Level | Output | Notes |
+|---|---|---|
+| `draft` | 720p, 24 fps, CRF 28 | JPEG capture, no grain; for checking a PR quickly |
+| `standard` | 1080p, 30 fps, CRF 20 | the default |
+| `high` | 1080p, 60 fps, CRF 17 | smooth motion for social posts |
+| `max` | 2160p, 60 fps, CRF 15, motion blur | each frame averages 3 sub-frames, the way a film shutter does |
+
+Every level encodes H.264 with the BT.709 matrix and tags, so a player shows the same colours
+Chrome painted. Without the tags, a player assumes the older BT.601 matrix and the colours shift.
+The scene is a pure function of time with no CSS transitions, so a frame is identical at every
+frame rate and on every run.
 
 ## Themes
 

@@ -50,7 +50,7 @@ const KNOWN_KEYS = new Set<string>([...COLOR_KEYS, 'accent', 'font', 'wordmark']
 const MIN_TEXT_CONTRAST = 4.5;
 const MIN_SECONDARY_CONTRAST = 3;
 
-function luminance(hex: string): number {
+export function luminance(hex: string): number {
   let h = hex.slice(1);
   if (h.length === 3) h = h.split('').map((c) => c + c).join('');
   const [r, g, b] = [0, 2, 4].map((i) => {
