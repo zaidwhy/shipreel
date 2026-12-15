@@ -2,6 +2,7 @@
 // Every value lands inside a <style> block, so input is validated to a closed
 // grammar (hex colours, plain font names) rather than escaped.
 import type { TemplateKind } from './types.js';
+import { validateGlobs } from './steer.js';
 
 // Looks differ in type, layout details, motion and transitions, not only colour.
 // The last seven are films: each is built around one idea drawn from the diff itself.
@@ -26,6 +27,10 @@ export interface Theme {
   font: string | null; // CSS font-family list, system stack when null
   wordmark: string;
   style: StyleChoice | null; // null leaves the choice to --style or the default
+  // Not colours, but they live in the same repo file: paths the picks should
+  // skip or prefer (see steer.ts). Added to any --ignore / --focus.
+  ignore: string[];
+  focus: string[];
 }
 
 export const DEFAULT_THEME: Theme = {
@@ -46,6 +51,8 @@ export const DEFAULT_THEME: Theme = {
   font: null,
   wordmark: 'SHIPREEL',
   style: null,
+  ignore: [],
+  focus: [],
 };
 
 export const MAX_THEME_BYTES = 8 * 1024;
@@ -55,7 +62,7 @@ const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const FONT_NAME = /^[A-Za-z0-9 -]+$/;
 const COLOR_KEYS = ['background', 'surface', 'border', 'text', 'muted', 'added', 'removed'] as const;
 const KINDS: TemplateKind[] = ['feature', 'fix', 'refactor', 'docs', 'release'];
-const KNOWN_KEYS = new Set<string>([...COLOR_KEYS, 'accent', 'font', 'wordmark', 'style']);
+const KNOWN_KEYS = new Set<string>([...COLOR_KEYS, 'accent', 'font', 'wordmark', 'style', 'ignore', 'focus']);
 
 // Minimum WCAG contrast against the background. Body text meets AA for normal
 // text; accents and muted lines are large or secondary, so they get the
@@ -156,6 +163,9 @@ export function parseTheme(text: string, source: string): Theme {
       }
       theme.style = obj.style;
     }
+
+    theme.ignore = validateGlobs(obj.ignore, 'theme.ignore');
+    theme.focus = validateGlobs(obj.focus, 'theme.focus');
 
     checkContrast(theme);
     return theme;

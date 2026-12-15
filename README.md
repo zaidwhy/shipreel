@@ -61,6 +61,16 @@ node dist/index.js <pr-url> --no-render --explain
 # Fetch once, then re-run offline as often as you like (no network, no rate limit)
 node dist/index.js <pr-url> --no-render --save-raw pr.json
 node dist/index.js --raw pr.json --out demo.mp4 --style poster
+
+# Steer the pick when the rules guess wrong
+node dist/index.js <pr-url> --ignore 'test/fixtures/**' --focus 'src/' --no-render
+node dist/index.js <pr-url> --hunk body.ts:2 --out demo.mp4
+
+# Get a ready-to-paste post and captions with the video
+node dist/index.js <pr-url> --out demo.mp4 --post post.txt --captions demo.vtt
+
+# A whole week of merged PRs in one run, one set of files each
+node dist/index.js <pr-url> <pr-url> <pr-url> --out-dir reels/
 ```
 
 | Option | Meaning |
@@ -68,7 +78,13 @@ node dist/index.js --raw pr.json --out demo.mp4 --style poster
 | `--out <file.mp4>` | Render the scene to this MP4 |
 | `--html <file>` | Also write the raw HTML scene (self-contained, auto-plays in a browser) |
 | `--json <file>` | Write the extracted analysis JSON to a file |
+| `--out-dir <dir>` | One set of files per PR: `<owner>-<repo>-<n>.mp4`, `.json`, `.txt` (post), `.vtt` (captions) and `.pr.json` (saved PR data). Needed for more than one PR |
+| `--post <file>` | Write a short plain-text post (what, size, highlights, why, link) to paste where you share the video |
+| `--captions <file>` | Write captions for the silent video, one per beat, timed to the beat cuts (`.vtt` or `.srt`) |
 | `--no-render` | Fetch + analyse + print JSON only; skip the MP4 |
+| `--hunk <path[:N]>` | Show this file's best hunk, or its Nth, instead of the automatic pick. A unique ending of the path is enough (`body.ts`) |
+| `--ignore <glob>` | Leave matching files out of the hunk, key files and highlights (they still count in the diffstat). Repeatable |
+| `--focus <glob>` | Count matching files double when picking the hunk and key files. Repeatable |
 | `--explain` | Also list the top five hunk candidates with their scores and reasons |
 | `--save-raw <file>` | Save the fetched PR data (PR, files, commit count, issue title) |
 | `--raw <file>` | Use PR data saved with `--save-raw` instead of fetching; the url is optional, and the repo's own theme file is not fetched |
@@ -78,7 +94,40 @@ node dist/index.js --raw pr.json --out demo.mp4 --style poster
 | `--size <WxH>` | Layout size (default `1920x1080`); `max` renders it at 2x |
 | `--theme <file>` | Theme JSON; `--theme default` forces the built-in dark theme |
 
-The full analysis JSON is always printed to stdout, so `--no-render` doubles as a "what did you extract?" inspector.
+The full analysis JSON is always printed to stdout (an array when you pass several PRs), so `--no-render` doubles as a "what did you extract?" inspector. A missing value, an unknown option or a bad `--fps` or `--size` stops the run with a message saying which.
+
+## Steering the picks
+
+The rules pick well most of the time, but you know your PR better. Three ways to steer them:
+
+- `--ignore <glob>` drops paths that should never be the star: fixtures, generated clients, snapshots.
+- `--focus <glob>` counts paths double, so the change you care about wins a close call.
+- `--hunk <path[:N]>` names the hunk outright. A path that matches nothing, or matches several files, is an error, so a typo never quietly falls back to the rules.
+
+Globs: `**` crosses folders, `*` and `?` stay inside one, a trailing `/` means everything under that
+folder, and a pattern with no `/` matches a file name at any depth (`*.snap`). A repo can set the
+same lists for every video in its `.shipreel.json` (see Themes); command-line globs are added to them.
+`--explain` shows the effect: focused hunks say `in a focus path`, and a chosen one says `chosen with --hunk`.
+
+## Sharing
+
+`--post` writes the text to go with the video, for LinkedIn, X, Slack or a changelog:
+
+```
+Bug fix in sindresorhus/ky #881: Fix progress callbacks for empty request and response bodies.
+
++92 / -27 across 5 files. Inside withProgress() and 3 new tests.
+Closes #878 - onDownloadProgress never emits percent: 1 for empty response bodies
+
+https://github.com/sindresorhus/ky/pull/881
+```
+
+`--captions` writes one caption per beat, saying in words what that beat shows, so the silent video
+reads well with the sound off and is accessible to screen-reader users. Captions use the same beat
+cuts as the scene, so they stay in sync.
+
+Several PR urls (or several `--raw` files) make one video each into `--out-dir`. One PR that fails,
+say a deleted or private one, is reported and skipped; the run exits with code 1 if any failed.
 
 ## How it works
 
@@ -190,12 +239,14 @@ the upstream's video. `--theme <file>` overrides it for one run.
   "accent": { "feature": "#1f7a3a", "fix": "#b42318", "refactor": "#6b3fa0", "docs": "#1e4fbf", "release": "#8a5a00" },
   "font": "IBM Plex Sans, Helvetica",
   "wordmark": "ACME",
-  "style": "editorial"
+  "style": "editorial",
+  "ignore": ["**/__snapshots__/"],
+  "focus": ["src/"]
 }
 ```
 
 Every key is optional and falls back to the dark default. `accent` takes one colour for every PR
-type or a map by type. Colours must be hex, and font names may use only letters, digits, spaces
+type or a map by type. `ignore` and `focus` take a glob or a list of up to 20 (see Steering the picks). Colours must be hex, and font names may use only letters, digits, spaces
 and hyphens. The font has to be installed where the render runs. Unknown keys are refused, so a
 typo shows up as an error.
 
@@ -214,6 +265,8 @@ src/
   diff.ts       unified-diff parsing + signature-hunk scoring
   classify.ts   file kinds (source/test/docs/config/noise) + PR-title words
   insights.ts   new / changed / removed declarations, tests added, breaking changes
+  steer.ts      --ignore / --focus / --hunk: glob matching and validation
+  share.ts      post text and captions (WebVTT / SRT)
   analyze.ts    assemble the Analysis (sentence, why, languages, key files)
   template.ts   rule-based template selection
   lang.ts       extension -> language + colour

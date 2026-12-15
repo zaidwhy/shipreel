@@ -3,6 +3,7 @@ import type { RawPr } from './github.js';
 import type { Analysis, ChangedFile, LanguageSlice, PrRef } from './types.js';
 import { signatureHunk } from './diff.js';
 import { gatherInsights, highlightChips } from './insights.js';
+import { matchesAny, type PickOptions } from './steer.js';
 import { fileKind, KIND_WEIGHT, titleMatches, titleWords, type FileKind } from './classify.js';
 import { langForFile } from './lang.js';
 import { pickTemplate } from './template.js';
@@ -125,17 +126,19 @@ export function pickKeyFiles(
   files: ChangedFile[],
   title: string,
   signatureFile: string | null,
-  max = 6
+  max = 6,
+  opts: PickOptions = {}
 ): ChangedFile[] {
   const words = titleWords(title);
-  const scored = files.map((f, i) => {
+  const scored = files.filter((f) => !matchesAny(f.filename, opts.ignore)).map((f, i) => {
     const kind = fileKind(f.filename);
     const changes = f.changes || f.additions + f.deletions;
     const matched = titleMatches(words, f.filename).length;
     const base =
       (kind === 'noise' ? 0 : KIND_WEIGHT[kind]) *
       Math.sqrt(Math.max(changes, 1)) *
-      (1 + 0.25 * Math.min(matched, 2));
+      (1 + 0.25 * Math.min(matched, 2)) *
+      (matchesAny(f.filename, opts.focus) ? 2 : 1);
     return { f, i, kind, base };
   });
   const picked: typeof scored = [];
@@ -162,10 +165,10 @@ export function pickKeyFiles(
   return picked.map((s) => s.f);
 }
 
-export function analyze(ref: PrRef, url: string, raw: RawPr): Analysis {
+export function analyze(ref: PrRef, url: string, raw: RawPr, opts: PickOptions = {}): Analysis {
   const { pr, files, commitCount } = raw;
-  const hunk = signatureHunk(files, pr.title || '');
-  const topFiles = pickKeyFiles(files, pr.title || '', hunk?.file ?? null);
+  const hunk = signatureHunk(files, pr.title || '', opts);
+  const topFiles = pickKeyFiles(files, pr.title || '', hunk?.file ?? null, 6, opts);
   const issue = linkedIssue(pr.body || '', ref);
   const lines = bodyLines(pr.body || '');
   const first = lines[0] ?? '';
@@ -183,7 +186,13 @@ export function analyze(ref: PrRef, url: string, raw: RawPr): Analysis {
   const why = issue
     ? `${issue.closes ? 'Closes' : 'Refs'} ${issue.ref}${detail ? ` - ${detail}` : ''}`
     : first || 'No linked issue; see the PR description.';
-  const insights = gatherInsights(files, pr.title || '', pr.body || '');
+  // Ignored paths stay in the diffstat and language bar, which report the
+  // whole PR, but say nothing in the highlights.
+  const insights = gatherInsights(
+    files.filter((f) => !matchesAny(f.filename, opts.ignore)),
+    pr.title || '',
+    pr.body || ''
+  );
   const pick = pickTemplate(pr.title || '', pr.body || '', files);
 
   return {

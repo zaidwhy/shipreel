@@ -16,6 +16,8 @@ import { KIND_LABEL } from './films/shell.js';
 import { DEFAULT_THEME, STYLES, luminance, type SceneStyle, type StyleChoice, type Theme } from './theme.js';
 
 export const SCENE_DURATION_MS = 20000;
+// When each of the five beats starts (ms). Captions use the same cuts.
+export const BEAT_CUTS = [0, 4175, 8175, 13175, 16675] as const;
 
 type FilmStyle = 'rewrite' | 'city' | 'fingerprint' | 'frontpage' | 'onetake' | 'pen' | 'depth';
 type FilmBuilder = (a: Analysis, o: { width: number; height: number; durationMs: number; theme: Theme }) => string;
@@ -32,7 +34,7 @@ const FILMS: Record<FilmStyle, FilmBuilder> = {
 const CHAPTERS = ['WHAT', 'SIZE', 'CHANGE', 'FILES', 'WHY'];
 
 // Beat 3's heading says what kind of change the viewer is looking at.
-const CHANGE_TITLES: Record<TemplateKind, string> = {
+export const CHANGE_TITLES: Record<TemplateKind, string> = {
   feature: 'The new code',
   fix: 'The fix',
   refactor: 'The refactor',
@@ -521,7 +523,7 @@ export function buildScene(
   var LOOK = LOOKS[STYLE];
 
   // Cut points between beats; each window widens by half the overlap on each side.
-  var CUTS = [0, 4175, 8175, 13175, 16675, DURATION];
+  var CUTS = ${JSON.stringify(BEAT_CUTS)}.concat([DURATION]);
   var WINDOWS = [];
   for (var w = 0; w < 5; w++) {
     WINDOWS.push([w === 0 ? 0 : CUTS[w] - LOOK.overlap / 2, w === 4 ? DURATION : CUTS[w + 1] + LOOK.overlap / 2]);
