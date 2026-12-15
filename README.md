@@ -62,7 +62,7 @@ node dist/index.js <pr-url> --json out.json --no-render
 | `--html <file>` | Also write the raw HTML scene (self-contained, auto-plays in a browser) |
 | `--json <file>` | Write the extracted analysis JSON to a file |
 | `--no-render` | Fetch + analyse + print JSON only; skip the MP4 |
-| `--style <look>` | `cinematic` (default), `editorial`, `terminal`, `poster`, or `auto`; see below |
+| `--style <look>` | `cinematic` (default), `editorial`, `terminal`, `poster`, the films `rewrite`, `city`, `fingerprint`, `frontpage`, or `auto`; see below |
 | `--quality <level>` | `draft`, `standard` (default), `high` or `max`; see below |
 | `--fps <n>` | Override the quality level's frame rate |
 | `--size <WxH>` | Layout size (default `1920x1080`); `max` renders it at 2x |
@@ -112,6 +112,22 @@ Four looks share the same five beats but differ in type, layout details, motion 
 | `editorial` | serif headlines, hairline rules, a giant outlined chapter numeral | slow, eased fades | the beat is wiped away left to right |
 | `terminal` | monospace, `$ shipreel --why` prompts, a blinking block cursor, scanlines | output is printed, never eased | a hard glitch cut |
 | `poster` | heavy uppercase on full-bleed accent panels, a solid giant numeral | words overshoot into place | each beat sweeps over the last behind a colour band |
+
+### Films
+
+Four more styles drop the five-beat layout. Each is built around one idea taken from the diff
+itself, so the video could only be about this change:
+
+| Film | The idea |
+|---|---|
+| `rewrite` | The real before-code of the most balanced hunk rewrites itself: removed tokens burn away, kept tokens glide to their new places, new tokens assemble from the dust. Then the code breaks into dots that swarm into the title, and the numbers and the reason land. |
+| `city` | Every line of the diff is a building and every file a district. Removed lines sink into the ground, added lines rise lit, and the camera circles the city and swoops over the biggest district before the title lands over the sky. |
+| `fingerprint` | Every changed line becomes a strand of light: additions grow outward, removals curl into the core. The flow field is seeded by the PR, so no two PRs draw the same mark. It ends as a poster: the mark beside the title, files and reason. |
+| `frontpage` | The PR spins in as a newspaper front page. The camera reads the headline, a photo of the signature hunk and the file table, then a stamp with the PR's state lands. Every word on the page comes from the PR: facts built from its numbers, plus prose it added to docs or comments. |
+
+The films keep their own near-black and neon on the default theme. A brand theme's colours
+win key by key: any colour the theme sets replaces the film's, any it leaves alone keeps it.
+They are designed on a 1920x1080 stage and fitted, not cropped, into other `--size` values.
 
 `--style auto` picks a look from the repo name, so a repo keeps one identity across all its PRs
 while different repos look different. A repo can also pin its look with `"style"` in
@@ -172,6 +188,7 @@ src/
   template.ts   rule-based template selection
   lang.ts       extension -> language + colour
   scene.ts      HTML scene builder + deterministic seek()
+  films/        the four film styles on a shared canvas shell
   theme.ts      theme parsing, validation and contrast check
   render.ts     puppeteer-core + ffmpeg -> MP4
   types.ts      shared shapes

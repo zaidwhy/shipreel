@@ -1,0 +1,190 @@
+// The page every film shares: a 1920x1080 design stage fitted into the output
+// size, a palette, grain, the wordmark, and the deterministic seek contract.
+// Films draw from a seek(t) that is a pure function of t, authored on a 20s clock.
+import type { Analysis, TemplateKind } from '../types.js';
+import { DEFAULT_THEME, luminance, type Theme } from '../theme.js';
+
+export const FILM_CLOCK_MS = 20000;
+export const DESIGN_W = 1920;
+export const DESIGN_H = 1080;
+
+const SYSTEM = '"Segoe UI Variable Display", -apple-system, "Segoe UI", system-ui, Roboto, sans-serif';
+const MONO = '"JetBrains Mono", "Cascadia Code", "SF Mono", ui-monospace, Consolas, monospace';
+
+// The films were designed on near-black with one neon accent. A theme key left at
+// GitHub's default takes the film's own colour; a key a brand theme sets wins.
+const FILM_PALETTE = {
+  background: '#050507',
+  text: '#f2f2f5',
+  muted: '#8a8a96',
+  added: '#ff2e88',
+  removed: '#ff5468',
+  accent: '#ff2e88',
+};
+
+export interface Palette {
+  bg: string;
+  text: string;
+  muted: string;
+  add: string;
+  del: string;
+  accent: string;
+  light: boolean; // additive glow washes out on a light ground, so films switch blend mode
+}
+
+export function palette(theme: Theme, kind: TemplateKind): Palette {
+  const pick = (k: 'background' | 'text' | 'muted' | 'added' | 'removed') =>
+    theme[k].toLowerCase() === DEFAULT_THEME[k].toLowerCase() ? FILM_PALETTE[k] : theme[k];
+  const accent = theme.accent[kind].toLowerCase() === DEFAULT_THEME.accent[kind].toLowerCase()
+    ? FILM_PALETTE.accent
+    : theme.accent[kind];
+  const bg = pick('background');
+  return { bg, text: pick('text'), muted: pick('muted'), add: pick('added'), del: pick('removed'), accent, light: luminance(bg) > 0.4 };
+}
+
+export function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// PR text reaches a <script> block as JSON; escaping "<" keeps "</script>" in a title inert.
+export function scriptJson(v: unknown): string {
+  return JSON.stringify(v).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, (c) => (c === '\u2028' ? '\\u2028' : '\\u2029'));
+}
+
+export function seedOf(a: Analysis): number {
+  let h = 0x811c9dc5;
+  const s = `${a.repoFull}#${a.ref.number}`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+export interface DiffLine {
+  kind: 'add' | 'del' | 'ctx';
+  text: string;
+}
+
+// One file patch split into hunks; tabs become two spaces so columns line up on canvas.
+export function patchHunks(patch: string | undefined): DiffLine[][] {
+  if (!patch) return [];
+  const hunks: DiffLine[][] = [];
+  let cur: DiffLine[] | null = null;
+  for (const raw of patch.split('\n')) {
+    if (raw.startsWith('@@')) {
+      cur = [];
+      hunks.push(cur);
+      continue;
+    }
+    if (!cur || raw.startsWith('\\')) continue;
+    const k = raw[0];
+    const text = raw.slice(1).replace(/\t/g, '  ');
+    cur.push({ kind: k === '+' ? 'add' : k === '-' ? 'del' : 'ctx', text });
+  }
+  return hunks;
+}
+
+export function stateWord(a: Analysis): string {
+  return a.merged ? 'merged' : a.state;
+}
+
+export interface FilmPageOpts {
+  a: Analysis;
+  theme: Theme;
+  style: string;
+  width: number;
+  height: number;
+  durationMs: number;
+  pal: Palette;
+  data: unknown;
+  js: string; // defines draw(t) on the 20s clock
+  css?: string;
+  body?: string; // DOM films put their stage here; canvas films leave it empty
+  markAt?: number; // when the wordmark fades in, on the 20s clock
+}
+
+export function filmPage(o: FilmPageOpts): string {
+  const k = Math.min(o.width / DESIGN_W, o.height / DESIGN_H);
+  const ox = (o.width - DESIGN_W * k) / 2;
+  const oy = (o.height - DESIGN_H * k) / 2;
+  const display = o.theme.font ? `${o.theme.font}, ${SYSTEM}` : SYSTEM;
+  const rt = {
+    W: DESIGN_W, H: DESIGN_H, VW: o.width, VH: o.height, K: k, OX: ox, OY: oy,
+    CLOCK: FILM_CLOCK_MS, DUR: o.durationMs, SEED: seedOf(o.a), MARK: o.markAt ?? 17200,
+    C: o.pal, FD: display, FM: MONO,
+  };
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>ShipReel - ${esc(o.a.repoFull)} #${o.a.ref.number}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: ${o.width}px; height: ${o.height}px; overflow: hidden; background: ${o.pal.bg}; }
+  body { font-family: ${display}; color: ${o.pal.text}; -webkit-font-smoothing: antialiased; }
+  #cv { position: absolute; left: 0; top: 0; width: ${o.width}px; height: ${o.height}px; }
+  .fit { position: absolute; left: ${ox}px; top: ${oy}px; width: ${DESIGN_W}px; height: ${DESIGN_H}px;
+    transform: scale(${k}); transform-origin: 0 0; overflow: hidden; }
+  .mark { position: absolute; right: ${Math.round(56 * k + ox)}px; bottom: ${Math.round(44 * k + oy)}px; font: 700 ${Math.round(18 * k)}px ${MONO};
+    letter-spacing: ${(5 * k).toFixed(1)}px; color: ${o.pal.muted}; opacity: 0; z-index: 40; }
+  .grain { position: absolute; inset: -128px; pointer-events: none; opacity: ${o.pal.light ? 0.04 : 0.06}; z-index: 50;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='256' height='256' filter='url(%23n)'/></svg>"); }
+  ${o.css ?? ''}
+</style>
+</head>
+<body class="s-${o.style}">
+${o.body ?? '<canvas id="cv"></canvas>'}
+<div class="mark">${esc(o.theme.wordmark)}</div>
+<div class="grain"></div>
+<script>
+(function () {
+  var RT = ${scriptJson(rt)}, DATA = ${scriptJson(o.data)};
+  var W = RT.W, H = RT.H, K = RT.K, C = RT.C, FD = RT.FD, FM = RT.FM, SEED = RT.SEED;
+  var DPR = window.devicePixelRatio || 1;
+  var GLOW = C.light ? 'source-over' : 'lighter';
+  function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  function ease(x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function outExpo(x) { return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); }
+  function outCubic(x) { return 1 - Math.pow(1 - x, 3); }
+  function inCubic(x) { return x * x * x; }
+  function outBack(x) { var c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }
+  function prog(t, a, d) { return clamp((t - a) / d); }
+  function lerp(a, b, p) { return a + (b - a) * p; }
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function hex(h) { h = h.replace('#', ''); if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+  function rgba(h, a) { var c = hex(h); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+  function mix(h1, h2, p) { var a = hex(h1), b = hex(h2); return 'rgb(' + Math.round(lerp(a[0], b[0], p)) + ',' + Math.round(lerp(a[1], b[1], p)) + ',' + Math.round(lerp(a[2], b[2], p)) + ')'; }
+  function wrap(ctx, text, max) { var words = text.split(' '), out = [], cur = ''; for (var i = 0; i < words.length; i++) { var s = cur ? cur + ' ' + words[i] : words[i]; if (ctx.measureText(s).width > max && cur) { out.push(cur); cur = words[i]; } else cur = s; } if (cur) out.push(cur); return out; }
+  var cv = document.getElementById('cv'), cx = null;
+  if (cv) { cv.width = Math.round(RT.VW * DPR); cv.height = Math.round(RT.VH * DPR); cx = cv.getContext('2d'); }
+  // design-stage transform: films draw in 1920x1080 units whatever the output size
+  function base() { cx.setTransform(DPR * K, 0, 0, DPR * K, DPR * RT.OX, DPR * RT.OY); }
+  function begin() { cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; cx.fillStyle = C.bg; cx.fillRect(0, 0, RT.VW, RT.VH); base(); }
+
+${o.js}
+
+  var mark = document.querySelector('.mark'), grain = document.querySelector('.grain');
+  function seek(ms) {
+    var t = ms * RT.CLOCK / RT.DUR;
+    draw(t);
+    mark.style.opacity = outCubic(prog(t, RT.MARK, 700)) * 0.9;
+    var f = Math.floor(ms / 1000 * 24);
+    grain.style.transform = 'translate(' + ((f * 73) % 128) + 'px,' + ((f * 151) % 128) + 'px)';
+  }
+  window.__seek = seek;
+  window.__duration = RT.DUR;
+  seek(0);
+  if (!window.__manual) {
+    var start = null;
+    requestAnimationFrame(function tick(now) {
+      if (start === null) start = now;
+      seek((now - start) % (RT.DUR + 800));
+      requestAnimationFrame(tick);
+    });
+  }
+})();
+</script>
+</body>
+</html>`;
+}

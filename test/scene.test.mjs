@@ -37,7 +37,7 @@ test('the scene never animates number text: the final values are in the markup',
 });
 
 test('every look keeps the grain that hides gradient banding', () => {
-  for (const style of ['cinematic', 'editorial', 'terminal', 'poster']) {
+  for (const style of STYLES) {
     assert.match(buildScene(analysis, { width: 1920, height: 1080, style }), /<div class="grain"><\/div>/);
   }
 });

@@ -71,6 +71,7 @@ Options:
   --json <file>      Write the extracted analysis JSON to this file
   --no-render        Fetch + analyse + print JSON only, skip the MP4
   --style <look>     cinematic (default) | editorial | terminal | poster | auto
+                       films: rewrite | city | fingerprint | frontpage
                        auto picks a look from the repo name, the same for every PR
   --quality <level>  draft | standard | high | max (default standard)
                        draft     720p 24fps, fast preview

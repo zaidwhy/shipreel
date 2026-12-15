@@ -99,3 +99,16 @@ HyperFrames is available on this machine but is not required. The render step is
 - Grain now stays on at every quality level (draft dropped it, which is what let banding show).
   Draft (CRF 28) still shows faint vignette banding under a gamma boost; standard does not.
 - Not verified: max quality with the new looks, light themes with terminal and poster.
+
+## 2026-12-15 films
+
+- Four film styles beside the four looks: `rewrite` (the diff rewrites itself, then dissolves
+  into the title), `city` (an isometric city of changed lines), `fingerprint` (strands grown
+  from each changed line) and `frontpage` (a newspaper front page). They share one canvas shell
+  in `src/films/`, author on a 20 s clock and fit the 1920x1080 stage into any `--size`.
+  `auto` now hashes across all eight styles, so a repo on `auto` may get a different look.
+- Verified: `npm test` 35/35; no page errors seeking each film at six points; CLI renders of
+  each film on ky#881 at standard quality (1920x1080, 600 frames, 20.0 s; 74 to 131 s each);
+  frames checked for the rewrite hunk pick (source/utils/body.ts, +3 -4) and the frontpage stamp.
+- Not verified: light themes on the films, max quality, a rendered vertical size (only the fit
+  transform is unit-tested).

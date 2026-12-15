@@ -5,9 +5,22 @@
 // or keyframes, so frame N renders identically on every run and frame rate.
 import type { Analysis, Hunk, TemplateKind } from './types.js';
 import { langForFile } from './lang.js';
+import { buildCity } from './films/city.js';
+import { buildFingerprint } from './films/fingerprint.js';
+import { buildFrontPage } from './films/frontpage.js';
+import { buildRewrite } from './films/rewrite.js';
 import { DEFAULT_THEME, STYLES, luminance, type SceneStyle, type StyleChoice, type Theme } from './theme.js';
 
 export const SCENE_DURATION_MS = 20000;
+
+type FilmStyle = 'rewrite' | 'city' | 'fingerprint' | 'frontpage';
+type FilmBuilder = (a: Analysis, o: { width: number; height: number; durationMs: number; theme: Theme }) => string;
+const FILMS: Record<FilmStyle, FilmBuilder> = {
+  rewrite: buildRewrite,
+  city: buildCity,
+  fingerprint: buildFingerprint,
+  frontpage: buildFrontPage,
+};
 
 const LABELS: Record<TemplateKind, string> = {
   feature: 'NEW FEATURE',
@@ -23,7 +36,7 @@ const SYSTEM_FONT = '-apple-system, "Segoe UI Variable Display", "Segoe UI", sys
 const MONO_FONT = 'ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace';
 
 // The headline face each look uses when the theme names no font.
-const DISPLAY_FONT: Record<SceneStyle, string> = {
+const DISPLAY_FONT: Record<Exclude<SceneStyle, FilmStyle>, string> = {
   cinematic: SYSTEM_FONT,
   editorial: '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
   terminal: MONO_FONT,
@@ -175,9 +188,12 @@ export function buildScene(
 ): string {
   const theme = opts.theme ?? DEFAULT_THEME;
   const style = opts.style ?? 'cinematic';
+  const film = FILMS[style as FilmStyle];
+  if (film) return film(a, { width: opts.width, height: opts.height, durationMs: opts.durationMs ?? SCENE_DURATION_MS, theme });
   const label = LABELS[a.template];
   const font = style === 'terminal' ? MONO_FONT : theme.font ? `${theme.font}, ${SYSTEM_FONT}` : SYSTEM_FONT;
-  const display = theme.font ? `${theme.font}, ${DISPLAY_FONT[style]}` : DISPLAY_FONT[style];
+  const look = style as Exclude<SceneStyle, FilmStyle>;
+  const display = theme.font ? `${theme.font}, ${DISPLAY_FONT[look]}` : DISPLAY_FONT[look];
   const duration = opts.durationMs ?? SCENE_DURATION_MS;
   const seed = hash(`${a.repoFull}#${a.ref.number}`);
   const stateBadge = a.merged ? 'merged' : a.state;
