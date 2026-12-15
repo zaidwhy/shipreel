@@ -203,19 +203,23 @@ function pickChanged(
   return { all, meaningful: kept };
 }
 
+// Every candidate hunk, best first (what --explain prints). Noise files only
+// take part when the PR changes nothing else; the sort is stable, so ties keep
+// the earlier file and hunk.
+export function rankHunks(files: ChangedFile[], title = ''): Hunk[] {
+  const real = files.filter((f) => fileKind(f.filename) !== 'noise' && f.patch);
+  const pool = real.length ? real : files;
+  const all: Hunk[] = [];
+  for (const f of pool) all.push(...parseHunks(f, title));
+  return all.sort((a, b) => b.score - a.score);
+}
+
 // The single most representative hunk across every changed file. Lock,
 // generated, vendored, minified and snapshot files are only considered when
 // the PR changes nothing else. Ties keep the earlier file and hunk, so the
 // pick is deterministic.
 export function signatureHunk(files: ChangedFile[], title = ''): Hunk | null {
-  const real = files.filter((f) => fileKind(f.filename) !== 'noise' && f.patch);
-  const pool = real.length ? real : files;
-  let best: Hunk | null = null;
-  for (const f of pool) {
-    for (const h of parseHunks(f, title)) {
-      if (!best || h.score > best.score) best = h;
-    }
-  }
+  const best = rankHunks(files, title)[0];
   if (!best) return null;
   // Trim the displayed context to keep the before/after readable on screen.
   const before = trimContext(best.before, best.beforeChanged);

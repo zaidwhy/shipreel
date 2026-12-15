@@ -2,6 +2,7 @@
 import type { RawPr } from './github.js';
 import type { Analysis, ChangedFile, LanguageSlice, PrRef } from './types.js';
 import { signatureHunk } from './diff.js';
+import { gatherInsights, highlightChips } from './insights.js';
 import { fileKind, KIND_WEIGHT, titleMatches, titleWords, type FileKind } from './classify.js';
 import { langForFile } from './lang.js';
 import { pickTemplate } from './template.js';
@@ -54,10 +55,11 @@ export function linkedIssue(
   return mention ? { ref: refText(mention, ref), closes: false } : null;
 }
 
-// First meaningful line of the PR body: skip headings, HTML comments,
+// Meaningful lines of the PR body: skip headings, HTML comments,
 // checklists and blank lines.
-function firstBodyLine(body: string): string {
-  if (!body) return '';
+function bodyLines(body: string): string[] {
+  const out: string[] = [];
+  if (!body) return out;
   const cleaned = body.replace(/<!--[\s\S]*?-->/g, '');
   for (const raw of cleaned.split('\n')) {
     const line = raw.trim();
@@ -70,9 +72,14 @@ function firstBodyLine(body: string): string {
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/[*_`>]/g, '')
       .trim();
-    if (text.length >= 3) return text;
+    if (text.length >= 3) out.push(text);
   }
-  return '';
+  return out;
+}
+
+// An issue title as plain words: no markdown emphasis or code ticks.
+function plainTitle(title: string | null | undefined): string {
+  return (title || '').replace(/[*_`>]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 function buildLanguages(files: ChangedFile[]): LanguageSlice[] {
@@ -160,17 +167,23 @@ export function analyze(ref: PrRef, url: string, raw: RawPr): Analysis {
   const hunk = signatureHunk(files, pr.title || '');
   const topFiles = pickKeyFiles(files, pr.title || '', hunk?.file ?? null);
   const issue = linkedIssue(pr.body || '', ref);
-  const first = firstBodyLine(pr.body || '');
-  // If the first body line is itself just the issue reference, don't repeat it.
-  const firstIsRef =
+  const lines = bodyLines(pr.body || '');
+  const first = lines[0] ?? '';
+  // A line that is just the issue reference ("Fixes #878") says nothing new.
+  const isRefOnly = (line: string) =>
     issue !== null &&
     new RegExp(
       `^(?:(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?|see):?\\s+)?${ISSUE_REF}\\.?$`,
       'i'
-    ).test(first.trim());
+    ).test(line.trim());
+  // The author's own words explain best; when the body is only the issue
+  // reference, the issue's title says what was wrong.
+  const issueTitle = issue ? plainTitle(raw.issueTitle) || null : null;
+  const detail = lines.find((l) => !isRefOnly(l)) ?? issueTitle;
   const why = issue
-    ? `${issue.closes ? 'Closes' : 'Refs'} ${issue.ref}${first && !firstIsRef ? ` - ${first}` : ''}`
+    ? `${issue.closes ? 'Closes' : 'Refs'} ${issue.ref}${detail ? ` - ${detail}` : ''}`
     : first || 'No linked issue; see the PR description.';
+  const insights = gatherInsights(files, pr.title || '', pr.body || '');
   const pick = pickTemplate(pr.title || '', pr.body || '', files);
 
   return {
@@ -188,9 +201,12 @@ export function analyze(ref: PrRef, url: string, raw: RawPr): Analysis {
     deletions: pr.deletions ?? files.reduce((s, f) => s + f.deletions, 0),
     changedFiles: pr.changed_files ?? files.length,
     languages: buildLanguages(files),
+    insights,
+    highlights: highlightChips(insights),
     signatureHunk: hunk,
     topFiles,
     linkedIssue: issue?.ref ?? null,
+    issueTitle,
     why,
     template: pick.template,
     templateReason: pick.reason,

@@ -111,3 +111,18 @@ HyperFrames is available on this machine but is not required. The render step is
   `flush()` fix in `source/utils/body.ts`, and key files now lead with the two source files.
 - Not verified: an MP4 render with the new picks (no Chrome where this was built), and other live
   PRs through the API (the fetch was rate-limited there).
+
+## 2026-12-15 highlights, issue titles and offline runs
+
+- Beat 2 shows up to four highlight chips: breaking change, new / changed / removed functions
+  and types, the function a change sits in, and net new tests. Beat 3's heading names the kind of
+  change ("The fix", "The new code"). The WHY beat adds the linked issue's title when the body is
+  only "Fixes #N" (one more endpoint, `GET /issues/{n}`, which fails quietly).
+- CLI: `--explain` lists the top five hunk candidates with scores and reasons; `--save-raw` and
+  `--raw` save the fetched PR data and re-run from it with no network.
+- Verified: `npm test` 54/54 (12 new). On ky#881 from the fixture: chips "Inside withProgress()"
+  and "3 new tests" (checked against the diff: three new test cases, one renamed), WHY "Closes #878
+  - onDownloadProgress never emits percent: 1 for empty response bodies".
+- Not verified: an MP4 render with the chips (no Chrome where this was built), so their spacing on
+  the size beat has only been checked in the HTML, not on screen; and the live issue fetch, which
+  has only been type-checked (the API was rate-limited there).

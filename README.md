@@ -13,10 +13,10 @@ No clone. No LLM. No voiceover. ShipReel reads the PR through the GitHub REST AP
 A 20 second, five-beat clip (720p to 4K, see Quality):
 
 1. **The WHAT** - the PR title as a plain sentence, with the real `owner/repo #N` and author chip.
-2. **The diffstat** - `+N / -N`, file count, commit count, and a language-coloured bar.
-3. **The signature hunk** - the change that best explains the PR, shown before / after, with changed lines highlighted and context dimmed. Source code wins over tests and docs, lockfiles and generated files are skipped, and words from the PR title count (see "How the picks work").
+2. **The diffstat** - `+N / -N`, file count, commit count, a language-coloured bar, and up to four highlight chips: a breaking change, new / changed / removed functions and types, the function the change sits in, and how many tests the PR adds (see "Highlights").
+3. **The signature hunk** - headed by what kind of change it is ("The fix", "The new code", "The refactor"), the change that best explains the PR, shown before / after, with changed lines highlighted and context dimmed. Source code wins over tests and docs, lockfiles and generated files are skipped, and words from the PR title count (see "How the picks work").
 4. **Key files** - up to six changed paths that best explain the PR, led by the signature hunk's file, with per-file `+/-` counts and a bar sized to each file's share.
-5. **The WHY** - the linked issue (`Closes #N` when the body uses a closing keyword, `Refs #N` for a bare mention; `owner/repo#N` and issue URLs count too) or the first real line of the PR body.
+5. **The WHY** - the linked issue (`Closes #N` when the body uses a closing keyword, `Refs #N` for a bare mention; `owner/repo#N` and issue URLs count too) with the author's own explanation, or the issue's title when the body is only "Fixes #N"; without an issue, the first real line of the PR body.
 
 Words rise out of masks one at a time, each beat leaves in a blur dissolve as the next one
 builds, and the camera pushes in slowly through every beat. A chapter counter and a segmented
@@ -54,6 +54,13 @@ node dist/index.js <pr-url> --out demo.mp4 --html scene.html
 
 # Save the analysis JSON to a file
 node dist/index.js <pr-url> --json out.json --no-render
+
+# See why it picked that hunk: the top five candidates with scores and reasons
+node dist/index.js <pr-url> --no-render --explain
+
+# Fetch once, then re-run offline as often as you like (no network, no rate limit)
+node dist/index.js <pr-url> --no-render --save-raw pr.json
+node dist/index.js --raw pr.json --out demo.mp4 --style poster
 ```
 
 | Option | Meaning |
@@ -62,6 +69,9 @@ node dist/index.js <pr-url> --json out.json --no-render
 | `--html <file>` | Also write the raw HTML scene (self-contained, auto-plays in a browser) |
 | `--json <file>` | Write the extracted analysis JSON to a file |
 | `--no-render` | Fetch + analyse + print JSON only; skip the MP4 |
+| `--explain` | Also list the top five hunk candidates with their scores and reasons |
+| `--save-raw <file>` | Save the fetched PR data (PR, files, commit count, issue title) |
+| `--raw <file>` | Use PR data saved with `--save-raw` instead of fetching; the url is optional, and the repo's own theme file is not fetched |
 | `--style <look>` | `cinematic` (default), `editorial`, `terminal`, `poster`, or `auto`; see below |
 | `--quality <level>` | `draft`, `standard` (default), `high` or `max`; see below |
 | `--fps <n>` | Override the quality level's frame rate |
@@ -79,6 +89,7 @@ PR url
        GET /repos/{o}/{r}/pulls/{n}
        GET /repos/{o}/{r}/pulls/{n}/files
        GET /repos/{o}/{r}/pulls/{n}/commits
+       GET /repos/{o}/{r}/issues/{n}   (the linked issue's title; skipped quietly if it fails)
   -> analyse:
        title -> human sentence
        diffstat + language bar (extension -> Linguist colour)
@@ -102,6 +113,8 @@ PR url
 Key files start with the signature hunk's file. The rest are ranked by the same kind weights, the square root of their changes and title words in the path, and each pick lowers later files of the same kind (x0.8 each), so six test files cannot crowd out the source. Noise files only fill slots that nothing else can.
 
 `--no-render` prints the reasons for the pick (`because:`) and the key files, and the JSON carries them as `signatureHunk.signals`. On sindresorhus/ky#881 the old size-only rule picked a 30-line test in `test/browser.ts`; the rules now pick the 7-line `flush()` fix in `source/utils/body.ts` (`test/fixtures/ky-881.json`).
+
+**Highlights (no LLM).** `src/insights.ts` reads the changed lines of source files (not tests, docs or noise) for declarations: functions, classes, interfaces, types, enums, exports, `def`, `fn`, `func` and Java/C# methods. A name only in added lines is **New**, only in removed lines is **Removed**, and in both is **Changed** (its signature changed). When none of those apply, the chip names the function the change sits **Inside**, from the hunk's `@@ ... @@ context`. Test files are scanned for new test cases (`test(`, `it(`, wrappers like `browserTest(`, `def test_`, `func Test`, `#[test]`, `@Test`), net of removed ones. A **Breaking change** comes from `!` in a conventional title (`feat!:`), `BREAKING CHANGE` in the description, or a removed export. The JSON carries the details as `insights` and the chips as `highlights`; on ky#881 they read "Inside withProgress()" and "3 new tests".
 
 **Template selection (no LLM).** Rules, first match wins, in `src/template.ts`:
 - `release` - title or version manifest signals a version bump / changelog.
@@ -181,6 +194,7 @@ src/
   github.ts     Octokit fetch (3 endpoints, token resolution)
   diff.ts       unified-diff parsing + signature-hunk scoring
   classify.ts   file kinds (source/test/docs/config/noise) + PR-title words
+  insights.ts   new / changed / removed declarations, tests added, breaking changes
   analyze.ts    assemble the Analysis (sentence, why, languages, key files)
   template.ts   rule-based template selection
   lang.ts       extension -> language + colour

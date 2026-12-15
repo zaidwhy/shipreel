@@ -19,6 +19,15 @@ const LABELS: Record<TemplateKind, string> = {
 
 const CHAPTERS = ['WHAT', 'SIZE', 'CHANGE', 'FILES', 'WHY'];
 
+// Beat 3's heading says what kind of change the viewer is looking at.
+const CHANGE_TITLES: Record<TemplateKind, string> = {
+  feature: 'The new code',
+  fix: 'The fix',
+  refactor: 'The refactor',
+  docs: 'The docs change',
+  release: 'The release',
+};
+
 const SYSTEM_FONT = '-apple-system, "Segoe UI Variable Display", "Segoe UI", system-ui, Roboto, sans-serif';
 const MONO_FONT = 'ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace';
 
@@ -132,6 +141,19 @@ function langBar(a: Analysis): string {
     )
     .join('');
   return `<div class="lang-bar" data-a="wipe" data-d="1000">${segs}</div><div class="legend">${legend}</div>`;
+}
+
+// Chips under the diffstat: what the PR adds, changes or removes, tests and
+// breaking changes. Nothing is drawn when there is nothing to say.
+function highlightsRow(a: Analysis): string {
+  const chips = a.highlights ?? [];
+  if (!chips.length) return '';
+  return `<div class="chips highlights">${chips
+    .map(
+      (c, i) =>
+        `<div class="chip hl${c === 'Breaking change' ? ' hl-break' : ''}" data-a="rise" data-d="${1650 + i * 110}"><span class="mono">${esc(c)}</span></div>`
+    )
+    .join('')}</div>`;
 }
 
 function statCell(value: string, caption: string, cls: string, delay: number): string {
@@ -254,6 +276,9 @@ export function buildScene(
   .lang-seg { height: 100%; border-radius: 4px; min-width: 6px; }
   .legend { display: flex; gap: 34px; margin-top: 26px; flex-wrap: wrap; font-size: 24px; }
   .legend-item { display: flex; align-items: center; gap: 12px; }
+  .highlights { margin-top: 40px; }
+  .chip.hl { font-size: 24px; padding: 10px 22px; }
+  .chip.hl-break { border-color: var(--removed); color: var(--removed); }
   .legend-pct { color: var(--muted); font-family: var(--mono); font-size: 21px; }
   .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; }
 
@@ -427,11 +452,12 @@ export function buildScene(
       ${statCell(num(a.commitCount), a.commitCount === 1 ? 'commit' : 'commits', '', 640)}
     </div>
     ${langBar(a)}
+    ${highlightsRow(a)}
   </section>
 
   <section class="beat" data-beat="2">
     ${bignum(3)}
-    ${sectionTitle(3, 'The change')}
+    ${sectionTitle(3, CHANGE_TITLES[a.template])}
     ${hunkBlock(a.signatureHunk)}
   </section>
 
