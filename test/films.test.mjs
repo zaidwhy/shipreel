@@ -92,7 +92,7 @@ test('films keep their own neon on the default theme and follow a brand theme th
 });
 
 test('films fit a non-16:9 size inside the frame instead of cropping', () => {
-  const html = buildScene(pr([file('a.ts', '@@ -1,1 +1,1 @@\n-a()\n+b()')]), { width: 1080, height: 1920, style: 'frontpage' });
+  const html = buildScene(pr([file('a.ts', '@@ -1,1 +1,1 @@\n-a()\n+b()')]), { width: 1080, height: 1080, style: 'frontpage' });
   assert.match(html, /transform: scale\(0\.5625\)/);
 });
 
@@ -139,13 +139,13 @@ test('captions follow the film on screen, not the five-beat cuts', () => {
   assert.doesNotMatch(noPatch, /no inline diff/);
 });
 
-test('a tall frame puts the PR in the bands above and below the film; a wide one has none', () => {
-  const a = pr([file('a.ts', '@@ -1,1 +1,1 @@\n-a()\n+b()')], 'fix: </b>handle empty bodies');
+test('a tall frame gets a 1080x1920 stage that each film lays out for; wide and square keep 1920x1080', () => {
+  const a = pr([file('a.ts', '@@ -1,1 +1,1 @@\n-a()\n+b()')]);
   for (const style of FILMS) {
-    const tall = buildScene(a, { width: 1080, height: 1920, style });
-    assert.match(tall, /<div class="vband vtop">/, style);
-    assert.match(tall, /class="vtitle">[^<]*&lt;\/b&gt;handle empty bodies/, style);
-    assert.doesNotMatch(buildScene(a, { width: 1920, height: 1080, style }), /class="vband/, style);
-    assert.doesNotMatch(buildScene(a, { width: 1080, height: 1080, style }), /class="vband/, style);
+    assert.match(buildScene(a, { width: 1080, height: 1920, style }), /"W":1080,"H":1920/, style);
+    assert.match(buildScene(a, { width: 1080, height: 1350, style }), /"W":1080,"H":1920/, style);
+    assert.match(buildScene(a, { width: 1080, height: 1080, style }), /"W":1920,"H":1080/, style);
   }
+  assert.match(buildScene(a, { width: 1080, height: 1920, style: 'pen' }), /M 200 620 C 200 720 440 720 440 820/);
+  assert.match(buildScene(a, { width: 1920, height: 1080, style: 'pen' }), /M 300 760 C 430 760 430 540 580 540/);
 });

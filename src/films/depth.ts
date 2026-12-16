@@ -5,7 +5,7 @@
 // layers and reaches the numbers early.
 import type { Analysis, Hunk } from '../types.js';
 import type { Theme } from '../theme.js';
-import { KIND_LABEL, MONO, displayStack, esc, filmPage, palette, type CueTime } from './shell.js';
+import { KIND_LABEL, MONO, displayStack, esc, filmPage, palette, stageSize, type CueTime } from './shell.js';
 
 const PANEL_ROWS = 14;
 const PANEL_CHARS = 80;
@@ -38,6 +38,7 @@ export function depthCues(a: Analysis): CueTime[] {
 }
 
 const JS = `
+  var SPLIT = H > W ? [-110, -90] : [-260, -70]; // where the before layer slides to, out from behind the after layer
   var q = function (s) { return document.querySelector(s); }, all = function (s) { return [].slice.call(document.querySelectorAll(s)); };
   var rig = q('.rig'), tws = all('.tw'), title = q('.title'), kick = q('.kick'), num = q('.num'), floor = q('.floor'), why = q('.why');
   var ghost = q('.ghost'), front = q('.front'), fls = all('.fi');
@@ -58,7 +59,7 @@ const JS = `
       var orbit = 'rotateY(' + yaw + 'deg) rotateX(' + pitch + 'deg) ';
       front.style.opacity = on ? 1 - out : 0; ghost.style.opacity = on ? .9 * (1 - out) : 0;
       front.style.transform = orbit + 'translateZ(' + (-900 * (1 - ce) + 60) + 'px)' + sink;
-      ghost.style.transform = orbit + 'translate3d(' + (-260 * split) + 'px,' + (-70 * split) + 'px,' + (-900 * (1 - ce) - 160 - 380 * split) + 'px)' + sink;
+      ghost.style.transform = orbit + 'translate3d(' + (SPLIT[0] * split) + 'px,' + (SPLIT[1] * split) + 'px,' + (-900 * (1 - ce) - 160 - 380 * split) + 'px)' + sink;
       for (var k = 0; k < flns.length; k++) {
         var le = outExpo(prog(t, 4900 + k * 60, 600));
         flns[k].style.transform = 'translateZ(' + (-200 * (1 - le)) + 'px)'; flns[k].style.opacity = le;
@@ -116,6 +117,19 @@ export function buildDepth(a: Analysis, o: { width: number; height: number; dura
     background-image: linear-gradient(${grid} 1px, transparent 1px), linear-gradient(90deg, ${grid} 1px, transparent 1px); background-size: 120px 120px;
     -webkit-mask-image: linear-gradient(#000, transparent 70%); }
   `;
+  const tall = stageSize(o.width, o.height).portrait;
+  const len = a.whatSentence.length;
+  // a tall stage stacks everything in one column and sets the title and numbers to its width
+  const tallCss = tall
+    ? `
+  .title { left: 80px; top: 640px; width: 920px; font-size: ${len <= 50 ? 96 : len <= 90 ? 78 : 60}px; }
+  .kick { left: 80px; top: 580px; }
+  .panel { left: 50px; top: 520px; width: 980px; font-size: 19px; }
+  .num { top: 640px; font-size: ${Math.min(168, Math.floor(1500 / `+${a.additions} -${a.deletions}`.length))}px; letter-spacing: -6px; }
+  .files { top: 920px; flex-direction: column; align-items: center; gap: 18px; }
+  .why { left: 80px; right: 80px; top: 1180px; -webkit-line-clamp: 3; }
+  .floor { top: 66%; }`
+    : '';
   const body = `<div class="fit"><div class="stage"><div class="rig">
     <div class="floor"></div>
     <div class="kick">${KIND_LABEL[a.template]} &nbsp;/&nbsp; ${esc(a.repoFull)} #${a.ref.number}</div>
@@ -125,5 +139,5 @@ export function buildDepth(a: Analysis, o: { width: number; height: number; dura
     <div class="files">${files}</div>
     <div class="why">${esc(a.why)}</div>
   </div></div></div>`;
-  return filmPage({ a, theme: o.theme, style: 'depth', width: o.width, height: o.height, durationMs: o.durationMs, pal, data: { shift: h ? 0 : NO_HUNK_SHIFT }, js: JS, css, body });
+  return filmPage({ a, theme: o.theme, style: 'depth', width: o.width, height: o.height, durationMs: o.durationMs, pal, data: { shift: h ? 0 : NO_HUNK_SHIFT }, js: JS, css: css + tallCss, body });
 }

@@ -25,6 +25,8 @@ export function cityDistricts(a: Analysis) {
 export const CITY_CUES: CueTime[] = [[3, 2500], [0, 13000], [1, 14200], [4, 15600]];
 
 const JS = `
+  // a tall stage keeps the sky for the title on top and sets the city in its lower half
+  var PORT = H > W, LX = PORT ? 80 : 110, TW = PORT ? W - 160 : 1100;
   var COLS = 6, GAPU = 2.6, blds = [], ox = 0, dist = [], maxRows = 1;
   DATA.districts.forEach(function (d, di) {
     var rows = Math.max(1, Math.ceil(d.lines.length / COLS)); maxRows = Math.max(maxRows, rows);
@@ -34,7 +36,7 @@ const JS = `
   var CXW = Math.max(1, ox - GAPU);
   blds.forEach(function (b) { b.x -= CXW / 2; }); dist.forEach(function (d) { d.x -= CXW / 2; d.cx = d.x; });
   var R = rng(SEED); blds.forEach(function (b) { b.win = Math.floor(R() * 1e6); b.j = R(); });
-  var S0 = Math.max(9, Math.min(34, 1500 / ((CXW + maxRows) * .866)));
+  var S0 = Math.max(9, Math.min(34, (PORT ? W * .86 : 1500) / ((CXW + maxRows) * .866)));
   var focusD = dist.slice().sort(function (p, q) { return (q.add + q.del) - (p.add + p.del); })[0];
   var th, S, cxo, cyo;
   function proj0(x, y, z) { var c = Math.cos(th), s = Math.sin(th), X = x * c - y * s, Y = x * s + y * c; return [(X - Y) * .866 * S, (X + Y) * .5 * S - z * S * .9]; }
@@ -57,9 +59,9 @@ const JS = `
     var sky = cx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, C.bg); sky.addColorStop(1, mix(C.bg, C.muted, .08)); cx.fillStyle = sky; cx.fillRect(-W, -H, 3 * W, 3 * H);
     var focus = ease(prog(t, 9000, 2200)) * (1 - ease(prog(t, 12300, 1800))), end = ease(prog(t, 12300, 1800));
     th = lerp(-.55, .45, ease(prog(t, 0, 20000)));
-    S = S0 * lerp(.5, 1, ease(prog(t, 0, 6000))) * lerp(1, 1.7, focus) * lerp(1, .8, end);
+    S = S0 * lerp(.5, 1, ease(prog(t, 0, 6000))) * lerp(1, 1.7, focus) * lerp(1, PORT ? 1.05 : .8, end);
     var fx = focusD ? focusD.x * focus : 0, fy = focusD ? (focusD.y + 2) * focus : 0, f0 = proj0(fx, fy, 0);
-    cxo = W / 2 - f0[0] + 300 * end; cyo = H / 2 + 60 - f0[1] + 190 * end;
+    cxo = W / 2 - f0[0] + (PORT ? 0 : 300) * end; cyo = H / 2 + (PORT ? H * .14 : 60) - f0[1] + (PORT ? 120 : 190) * end;
     // ground grid, drawn by a pen of light
     var gp = ease(prog(t, 0, 1300)); cx.strokeStyle = rgba(C.text, .07); cx.lineWidth = 1;
     var gx0 = -Math.ceil(CXW / 2) - 2, gx1 = Math.ceil(CXW / 2) + 2, gy0 = -maxRows / 2 - 4, gy1 = maxRows / 2 + 4;
@@ -101,20 +103,20 @@ const JS = `
     cx.globalAlpha = 1;
     // kicker, then the title over the sky
     var kk = outCubic(prog(t, 300, 700)); cx.globalAlpha = kk; cx.font = '600 22px ' + FM; cx.fillStyle = C.muted;
-    cx.fillText(DATA.repo.toUpperCase() + '   #' + DATA.num, 110, 92);
-    var TFS = 72; cx.font = '800 ' + TFS + 'px ' + FD; var TL = wrap(cx, DATA.title, 1100);
-    if (TL.length > 3) { TFS = 56; cx.font = '800 ' + TFS + 'px ' + FD; TL = wrap(cx, DATA.title, 1150).slice(0, 4); }
+    cx.fillText(DATA.repo.toUpperCase() + '   #' + DATA.num, LX, 92);
+    var TFS = 72; cx.font = '800 ' + TFS + 'px ' + FD; var TL = wrap(cx, DATA.title, TW);
+    if (TL.length > 3) { TFS = 56; cx.font = '800 ' + TFS + 'px ' + FD; TL = wrap(cx, DATA.title, TW + 50).slice(0, 4); }
     var lh = TFS * 1.12;
     TL.forEach(function (s2, k) { var u = outExpo(prog(t, 13000 + k * 120, 900)); if (u <= 0) return;
-      cx.save(); cx.beginPath(); cx.rect(100, 180 + k * lh - TFS, 1300, lh + 4); cx.clip(); cx.globalAlpha = 1; cx.fillStyle = C.text;
-      cx.fillText(s2, 110, 180 + k * lh + (1 - u) * lh); cx.restore(); });
+      cx.save(); cx.beginPath(); cx.rect(LX - 10, 180 + k * lh - TFS, W - LX, lh + 4); cx.clip(); cx.globalAlpha = 1; cx.fillStyle = C.text;
+      cx.fillText(s2, LX, 180 + k * lh + (1 - u) * lh); cx.restore(); });
     var by = 180 + TL.length * lh + 50, su = outCubic(prog(t, 14200, 700));
-    if (su > 0) { cx.globalAlpha = su; cx.font = '800 64px ' + FD; var sa = '+' + DATA.add; cx.fillStyle = C.add; cx.fillText(sa, 110, by + (1 - su) * 20);
-      var ax = 110 + cx.measureText(sa + '  ').width; cx.fillStyle = C.del; cx.fillText('\\u2212' + DATA.del, ax, by + (1 - su) * 20);
-      cx.font = '500 24px ' + FM; cx.fillStyle = C.muted; cx.fillText('across ' + DATA.files + (DATA.files === 1 ? ' file' : ' files') + '  \\u00b7  ' + DATA.commits + (DATA.commits === 1 ? ' commit' : ' commits') + '  \\u00b7  ' + DATA.state, 110, by + 48); }
+    if (su > 0) { cx.globalAlpha = su; cx.font = '800 64px ' + FD; var sa = '+' + DATA.add; cx.fillStyle = C.add; cx.fillText(sa, LX, by + (1 - su) * 20);
+      var ax = LX + cx.measureText(sa + '  ').width; cx.fillStyle = C.del; cx.fillText('\\u2212' + DATA.del, ax, by + (1 - su) * 20);
+      cx.font = '500 24px ' + FM; cx.fillStyle = C.muted; cx.fillText('across ' + DATA.files + (DATA.files === 1 ? ' file' : ' files') + '  \\u00b7  ' + DATA.commits + (DATA.commits === 1 ? ' commit' : ' commits') + '  \\u00b7  ' + DATA.state, LX, by + 48); }
     var wu = outCubic(prog(t, 15600, 800));
     if (wu > 0 && DATA.why) { cx.globalAlpha = wu; cx.font = '600 34px ' + FD; cx.fillStyle = C.accent;
-      wrap(cx, DATA.why, 1000).slice(0, 2).forEach(function (s3, k) { cx.fillText(s3, 110, by + 120 + k * 44); }); }
+      wrap(cx, DATA.why, PORT ? W - 160 : 1000).slice(0, 2).forEach(function (s3, k) { cx.fillText(s3, LX, by + 120 + k * 44); }); }
     cx.globalAlpha = 1;
   }
 `;

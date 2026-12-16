@@ -4,10 +4,11 @@
 // to the whole map and a stamp with the PR's state.
 import type { Analysis } from '../types.js';
 import type { Theme } from '../theme.js';
-import { KIND_LABEL, MONO, displayStack, esc, filmPage, hunkRows, palette, stateWord, type CueTime } from './shell.js';
+import { KIND_LABEL, MONO, displayStack, esc, filmPage, hunkRows, palette, stageSize, stateWord, type CueTime } from './shell.js';
 
 const CODE_ROWS = 12;
 const CODE_CHARS = 92;
+const TALL_CODE_CHARS = 72;
 const MAX_FILES = 5;
 
 export const ONETAKE_CUES: CueTime[] = [[0, 0], [1, 3600], [2, 5600], [3, 10600], [4, 13000]];
@@ -17,11 +18,12 @@ const JS = `
   var lns = [].slice.call(document.querySelectorAll('.ln.on')), cur = document.getElementById('cur');
   var fls = [].slice.call(document.querySelectorAll('.files .f'));
   var whyEl = document.getElementById('why'), wy = whyEl.offsetTop + whyEl.offsetHeight / 2, wx = whyEl.offsetLeft + Math.min(whyEl.offsetWidth, 1100) / 2;
-  var TOTAL = DATA.total, ERASE = DATA.erase;
-  // [t, value] tracks: x, y = world point at the centre of the stage, z = zoom, r = roll, tx = tilt
-  var X = [[0, 700], [1900, 760], [3600, 760], [4500, 2050], [5600, 2050], [6400, 900], [10600, 900], [11400, 2300], [13000, 2300], [13800, wx], [15400, wx], [16400, 1500]];
-  var Y = [[0, 170], [1900, 190], [3600, 190], [4500, 190], [5600, 190], [6400, 880], [10600, 880], [11400, 880], [13000, 880], [13800, wy], [15400, wy], [16400, 900]];
-  var Z = [[0, .82], [1900, 1], [3600, 1], [4500, 1.25], [5600, 1.25], [6400, TOTAL ? .95 : 1.15], [10600, TOTAL ? .95 : 1.15], [11400, 1.1], [13000, 1.1], [13800, 1.05], [15400, 1.05], [16400, .47]];
+  var TOTAL = DATA.total, ERASE = DATA.erase, PORT = H > W;
+  // [t, value] tracks: x, y = world point at the centre of the stage, z = zoom, r = roll, tx = tilt.
+  // A wide stage lays the cards out across the world; a tall one stacks them and the camera travels down.
+  var X = PORT ? [[0, 480]] : [[0, 700], [1900, 760], [3600, 760], [4500, 2050], [5600, 2050], [6400, 900], [10600, 900], [11400, 2300], [13000, 2300], [13800, wx], [15400, wx], [16400, 1500]];
+  var Y = PORT ? [[0, 150], [1900, 200], [3600, 200], [4500, 600], [5600, 600], [6400, 1060], [10600, 1060], [11400, 1640], [13000, 1640], [13800, wy], [15400, wy], [16400, 1180]] : [[0, 170], [1900, 190], [3600, 190], [4500, 190], [5600, 190], [6400, 880], [10600, 880], [11400, 880], [13000, 880], [13800, wy], [15400, wy], [16400, 900]];
+  var Z = PORT ? [[0, .85], [1900, 1], [3600, 1], [4500, 1.04], [5600, 1.04], [6400, .98], [10600, .98], [11400, 1], [13000, 1], [13800, 1], [15400, 1], [16400, .74]] : [[0, .82], [1900, 1], [3600, 1], [4500, 1.25], [5600, 1.25], [6400, TOTAL ? .95 : 1.15], [10600, TOTAL ? .95 : 1.15], [11400, 1.1], [13000, 1.1], [13800, 1.05], [15400, 1.05], [16400, .47]];
   var R = [[0, -3], [1900, 0], [6400, 0], [10600, 1], [11400, 0], [16400, -1.5]];
   var TX = [[0, 0], [15400, 0], [16400, 26]];
   function draw(t) {
@@ -36,10 +38,10 @@ const JS = `
     }
     if (head && t < 10600) { head.querySelector('.tx').appendChild(cur); cur.style.opacity = 1; } else cur.style.opacity = 0;
     if (head) {
-      var hy = code.offsetTop + 70 + head.offsetTop, hx = code.offsetLeft + 560, w = prog(t, 6400, 700) * (1 - prog(t, 10600, 600));
-      x = lerp(x, hx, ease(w)); y = lerp(y, hy, ease(w)); z = lerp(z, 1.7, ease(w));
+      var hy = code.offsetTop + 70 + head.offsetTop, hx = code.offsetLeft + (PORT ? 460 : 560), w = prog(t, 6400, 700) * (1 - prog(t, 10600, 600));
+      x = lerp(x, hx, ease(w)); y = lerp(y, hy, ease(w)); z = lerp(z, PORT ? 1.2 : 1.7, ease(w));
     }
-    world.style.transform = 'translate(960px,540px) rotateX(' + tx + 'deg) rotate(' + r + 'deg) scale(' + z + ') translate(' + (-x) + 'px,' + (-y) + 'px)';
+    world.style.transform = 'translate(' + W / 2 + 'px,' + H / 2 + 'px) rotateX(' + tx + 'deg) rotate(' + r + 'deg) scale(' + z + ') translate(' + (-x) + 'px,' + (-y) + 'px)';
     for (var f = 0; f < fls.length; f++) { var q = outExpo(prog(t, 11000 + f * 160, 600)); fls[f].style.opacity = q; fls[f].style.transform = 'translateX(' + (60 * (1 - q)) + 'px)'; }
     whyEl.style.opacity = outCubic(prog(t, 13500, 700));
     var sp = prog(t, 16700, 500);
@@ -52,11 +54,12 @@ export function buildOneTake(a: Analysis, o: { width: number; height: number; du
   const pal = palette(o.theme, a.template);
   const display = displayStack(o.theme);
   const h = a.signatureHunk;
+  const tall = stageSize(o.width, o.height).portrait;
   let total = 0;
   let erase = false;
   let codeBody: string;
   if (h) {
-    const { side, rows } = hunkRows(h, CODE_ROWS, CODE_CHARS);
+    const { side, rows } = hunkRows(h, CODE_ROWS, tall ? TALL_CODE_CHARS : CODE_CHARS);
     erase = side === 'before';
     codeBody = rows
       .map((r) => {
@@ -107,6 +110,15 @@ export function buildOneTake(a: Analysis, o: { width: number; height: number; du
     border: 8px solid ${pal.accent}; padding: 10px 50px; transform: translate(-50%,-50%); opacity: 0; white-space: nowrap;
     text-shadow: 0 0 40px ${pal.accent}; box-shadow: 0 0 60px ${pal.accent}55, 0 0 60px ${pal.accent}55 inset; }
   `;
+  const tallCss = tall
+    ? `
+  .title { width: 960px; } .title h1 { font-size: 88px; -webkit-line-clamp: 4; }
+  .stats { left: 0; top: 470px; } .stats .n { font-size: 130px; }
+  .code { left: 0; top: 800px; width: 1000px; } .code .bd { font-size: 21px; }
+  .files { left: 0; top: 1500px; width: 1000px; }
+  .why { left: 0; top: 1860px; width: 1000px; }
+  .stamp { font-size: 110px; }`
+    : '';
   const body = `<div class="fit"><div class="view"><div class="world" id="world">
     <div class="card title"><div class="kick">${KIND_LABEL[a.template]} &nbsp;/&nbsp; ${esc(a.repoFull)} #${a.ref.number}</div><h1>${esc(a.whatSentence)}</h1></div>
     <div class="card stats"><div class="n"><span class="p">+${a.additions}</span> <span class="m">&minus;${a.deletions}</span></div>
@@ -115,5 +127,5 @@ export function buildOneTake(a: Analysis, o: { width: number; height: number; du
     <div class="card files">${files}</div>
     <div class="card why" id="why"><div class="kick">WHY</div><div class="w">${esc(why)}</div></div>
   </div><div class="stamp" id="stamp">${esc(stateWord(a))}</div></div></div><span class="cur" id="cur"></span>`;
-  return filmPage({ a, theme: o.theme, style: 'onetake', width: o.width, height: o.height, durationMs: o.durationMs, pal, data: { total, erase }, js: JS, css, body, markAt: 17600 });
+  return filmPage({ a, theme: o.theme, style: 'onetake', width: o.width, height: o.height, durationMs: o.durationMs, pal, data: { total, erase }, js: JS, css: css + tallCss, body, markAt: 17600 });
 }

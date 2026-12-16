@@ -190,3 +190,15 @@ HyperFrames is available on this machine but is not required. The render step is
 - Verified: `npm test` 82/82; frames of all seven films at 1080x1920; a CLI render of `city` at
   1080x1920 (600 frames, 20.0 s, 61 s); a `--quality max` render of `pen` on ky#881 (3840x2160,
   60 fps, 1200 frames, 20.0 s, 970 s, 144 MB) with a frame checked.
+
+## 2026-12-16 films composed for a phone
+
+- Tall frames (height at least 1.2x width) now get a 1080x1920 stage (`stageSize` in
+  `src/films/shell.ts`), and each film has its own portrait composition: `rewrite` sizes its code
+  to the stage and sets the numbers two by two, `city` and `fingerprint` keep the sky or the mark
+  above the text, `frontpage` reads the page closer, `onetake` stacks its cards and travels down,
+  `pen` runs main top to bottom, `depth` stacks into one column. This replaces the band layout.
+- Verified: `npm test` 82/82; frames of all seven at 1080x1920 compared side by side with the band
+  version; landscape frames of all seven unchanged; no page errors.
+- Remote branches `smarter-picks`, `highlights`, `power` deleted (an in-memory merge of `power`
+  into master added nothing but my own deliberate changes).

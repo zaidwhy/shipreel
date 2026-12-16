@@ -26,6 +26,7 @@ export function strands(a: Analysis): { f: number; add: boolean; len: number }[]
 export const FINGERPRINT_CUES: CueTime[] = [[0, 12400], [1, 13500], [3, 14200], [4, 15600]];
 
 const JS = `
+  var PORT = H > W;
   var R = rng(SEED), PH = [R() * 6.28, R() * 6.28, R() * 6.28], KF = [.004 + R() * .003, .004 + R() * .003, .002 + R() * .002];
   function flow(x, y) { return Math.sin(x * KF[0] + PH[0]) * 1.6 + Math.sin(y * KF[1] + PH[1]) * 1.6 + Math.sin((x + y) * KF[2] + PH[2]) * 1.2; }
   var N = Math.max(1, DATA.strands.length), F = Math.max(1, DATA.files.length), GAP = 5, R0 = 150, spin = (R() - .5) * .8, paths = [];
@@ -46,8 +47,9 @@ const JS = `
   var DEL_LINE = mix(C.text, C.muted, .3);
   function draw(t) {
     begin();
+    // the mark steps aside for the poster: left on a wide stage, up on a tall one
     var mv = ease(prog(t, 10800, 1800)), sc = lerp(1, .74, mv) * (1 + .04 * prog(t, 0, 20000)), rot = .5 * t / 20000;
-    cx.translate(lerp(W / 2, 600, mv), H / 2); cx.scale(sc, sc); cx.rotate(rot);
+    cx.translate(PORT ? W / 2 : lerp(W / 2, 600, mv), PORT ? lerp(H / 2, 560, mv) : H / 2); cx.scale(sc, sc); cx.rotate(rot);
     var ring = ease(prog(t, 0, 900)); cx.strokeStyle = rgba(C.text, .8); cx.lineWidth = 1.4;
     cx.beginPath(); cx.arc(0, 0, R0 - 12, -Math.PI / 2, -Math.PI / 2 + 6.2832 * ring); cx.stroke();
     cx.globalCompositeOperation = GLOW;
@@ -68,9 +70,9 @@ const JS = `
     var lbl = '#' + DATA.num; cx.fillText(lbl, -cx.measureText(lbl).width / 2, 12);
     cx.globalAlpha = 1; base();
     // the poster column
-    var tx = 1060, TFS = 66; cx.font = '800 ' + TFS + 'px ' + FD; var TL = wrap(cx, DATA.title, 760);
-    if (TL.length > 3) { TFS = 50; cx.font = '800 ' + TFS + 'px ' + FD; TL = wrap(cx, DATA.title, 780).slice(0, 4); }
-    var lh = TFS * 1.15, y0 = 200;
+    var tx = PORT ? 80 : 1060, CW2 = PORT ? W - 160 : 760, TFS = 66; cx.font = '800 ' + TFS + 'px ' + FD; var TL = wrap(cx, DATA.title, CW2);
+    if (TL.length > 3) { TFS = 50; cx.font = '800 ' + TFS + 'px ' + FD; TL = wrap(cx, DATA.title, CW2 + 20).slice(0, 4); }
+    var lh = TFS * 1.15, y0 = PORT ? 1060 : 200;
     TL.forEach(function (s, k) { var u = outExpo(prog(t, 12400 + k * 120, 900)); if (u <= 0) return;
       cx.save(); cx.beginPath(); cx.rect(tx - 10, y0 + k * lh - TFS, 900, lh + 6); cx.clip(); cx.fillStyle = C.text; cx.fillText(s, tx, y0 + k * lh + (1 - u) * lh); cx.restore(); });
     var sy = y0 + TL.length * lh + 36, su = outCubic(prog(t, 13500, 700));
@@ -83,9 +85,9 @@ const JS = `
       cx.fillStyle = C.muted; cx.fillText(name, tx + (1 - u) * 20, y); cx.fillStyle = C.add; cx.fillText('+' + f.add, tx + 560, y); cx.fillStyle = C.del; cx.fillText('-' + f.del, tx + 660, y); });
     var wy = fy + DATA.files.length * 38 + 34, wu = outCubic(prog(t, 15600, 800));
     if (wu > 0 && DATA.why) { cx.globalAlpha = wu; cx.font = '600 30px ' + FD; cx.fillStyle = C.accent;
-      wrap(cx, DATA.why, 760).slice(0, 2).forEach(function (s, k) { cx.fillText(s, tx, wy + k * 40); }); }
+      wrap(cx, DATA.why, CW2).slice(0, 2).forEach(function (s, k) { cx.fillText(s, tx, wy + k * 40); }); }
     var pu = outCubic(prog(t, 16600, 700)); cx.globalAlpha = pu * .8; cx.fillStyle = C.muted; cx.font = '500 18px ' + FM;
-    cx.fillText('FINGERPRINT ' + DATA.print + '   ' + DATA.repo.toUpperCase(), tx, Math.min(wy + 110, 1010));
+    cx.fillText('FINGERPRINT ' + DATA.print + '   ' + DATA.repo.toUpperCase(), tx, Math.min(wy + 110, H - 70));
     cx.globalAlpha = 1;
   }
 `;

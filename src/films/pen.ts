@@ -4,25 +4,65 @@
 // same light, then the numbers, the files and the reason land beside the line.
 import type { Analysis } from '../types.js';
 import type { Theme } from '../theme.js';
-import { MONO, displayStack, esc, filmPage, palette, stateWord, type CueTime } from './shell.js';
+import { MONO, displayStack, esc, filmPage, palette, stageSize, stateWord, type CueTime } from './shell.js';
 
-const TITLE_LINE = 26;
 const TITLE_LINES = 3;
 const MAX_NODES = 9;
 const MAX_FILES = 4;
 const FILE_CHARS = 24;
 const WHY_CHARS = 70;
 
-const MERGED_PATH = 'M 300 760 C 430 760 430 540 580 540 L 1340 540 C 1490 540 1490 760 1620 760';
-const OPEN_PATH = 'M 300 760 C 430 760 430 540 580 540 L 1500 540';
+// Where everything sits: main runs left to right on a wide stage and top to bottom on a tall
+// one, with the branch bowing out beside it and the text in the space the branch leaves.
+interface PenLayout {
+  w: number;
+  h: number;
+  main: [string, string, string]; // before the split, under the branch, after the merge
+  merged: string;
+  open: string;
+  mainLbl: [number, number];
+  blbl: [number, number];
+  title: { x: number; y: number; y3: number; size: number; lineH: number; perLine: number };
+  stats: [number, number];
+  meta: [number, number] | null; // its own line on a tall stage; beside the numbers otherwise
+  files: { x: number; end: number; y: number; chars: number };
+  word: { merged: [number, number]; open: [number, number]; anchor: 'middle' | 'start' };
+  why: { x: number; y: number; anchor: 'end' | 'start'; chars: number };
+}
+
+const WIDE: PenLayout = {
+  w: 1920, h: 1080,
+  main: ['M -20 760 L 300 760', 'M 300 760 L 1620 760', 'M 1620 760 L 1940 760'],
+  merged: 'M 300 760 C 430 760 430 540 580 540 L 1340 540 C 1490 540 1490 760 1620 760',
+  open: 'M 300 760 C 430 760 430 540 580 540 L 1500 540',
+  mainLbl: [60, 805], blbl: [600, 505],
+  title: { x: 160, y: 230, y3: 190, size: 84, lineH: 92, perLine: 26 },
+  stats: [600, 680], meta: null,
+  files: { x: 1400, end: 1860, y: 200, chars: FILE_CHARS },
+  word: { merged: [1620, 880], open: [1500, 490], anchor: 'middle' },
+  why: { x: 1860, y: 960, anchor: 'end', chars: WHY_CHARS },
+};
+
+const TALL: PenLayout = {
+  w: 1080, h: 1920,
+  main: ['M 200 440 L 200 620', 'M 200 620 L 200 1500', 'M 200 1500 L 200 1940'],
+  merged: 'M 200 620 C 200 720 440 720 440 820 L 440 1300 C 440 1400 200 1400 200 1500',
+  open: 'M 200 620 C 200 720 440 720 440 820 L 440 1380',
+  mainLbl: [224, 470], blbl: [480, 800],
+  title: { x: 80, y: 210, y3: 170, size: 72, lineH: 80, perLine: 22 },
+  stats: [480, 940], meta: [480, 990],
+  files: { x: 480, end: 1000, y: 1070, chars: 18 },
+  word: { merged: [480, 1540], open: [480, 1400], anchor: 'start' },
+  why: { x: 80, y: 1760, anchor: 'start', chars: 54 },
+};
 
 // Title lines broken at a word; the last line takes an ellipsis when the title runs over.
-export function penTitle(s: string): string[] {
+export function penTitle(s: string, perLine = WIDE.title.perLine): string[] {
   const lines: string[] = [];
   let cur = '';
   for (const w of s.split(/\s+/).filter(Boolean)) {
     const next = cur ? `${cur} ${w}` : w;
-    if (next.length > TITLE_LINE && cur) {
+    if (next.length > perLine && cur) {
       lines.push(cur);
       cur = w;
     } else cur = next;
@@ -30,7 +70,7 @@ export function penTitle(s: string): string[] {
   if (cur) lines.push(cur);
   if (lines.length <= TITLE_LINES) return lines;
   const kept = lines.slice(0, TITLE_LINES);
-  kept[TITLE_LINES - 1] = `${kept[TITLE_LINES - 1].slice(0, TITLE_LINE - 1)}…`;
+  kept[TITLE_LINES - 1] = `${kept[TITLE_LINES - 1].slice(0, perLine - 1)}…`;
   return kept;
 }
 
@@ -86,44 +126,47 @@ const JS = `
     var g = prog(t, 8500, 800); mg.style.opacity = g; mg.setAttribute('transform', 'translate(0,' + (1 - outExpo(g)) * 30 + ')');
     why.style.opacity = prog(t, 9200, 800);
     var z = 1 + 0.07 * ease(t / 20000);
-    cam.setAttribute('transform', 'translate(960 540) scale(' + z + ') translate(-960 -540) translate(' + (-40 * ease(t / 20000)) + ' 0)');
+    var drift = -40 * ease(t / 20000);
+    cam.setAttribute('transform', 'translate(' + W / 2 + ' ' + H / 2 + ') scale(' + z + ') translate(' + (-W / 2) + ' ' + (-H / 2) + ') translate(' + (H > W ? '0 ' + drift : drift + ' 0') + ')');
   }
 `;
 
 export function buildPen(a: Analysis, o: { width: number; height: number; durationMs: number; theme: Theme }): string {
   const pal = palette(o.theme, a.template);
   const display = displayStack(o.theme);
-  const title = penTitle(a.whatSentence.replace(/\.$/, ''));
-  const ttl = title.map((l, i) => `<tspan x="160"${i ? ' dy="92"' : ''}>${esc(l)}</tspan>`).join('');
+  const L = stageSize(o.width, o.height).portrait ? TALL : WIDE;
+  const title = penTitle(a.whatSentence.replace(/\.$/, ''), L.title.perLine);
+  const ttl = title.map((l, i) => `<tspan x="${L.title.x}"${i ? ` dy="${L.title.lineH}"` : ''}>${esc(l)}</tspan>`).join('');
   const files = a.topFiles
     .slice(0, MAX_FILES)
-    .map((f, i) => `<g class="fr"><text class="lbl" x="1400" y="${200 + i * 46}">${esc(cutLeft(f.filename, FILE_CHARS))}</text><text class="lbl" x="1860" y="${200 + i * 46}" text-anchor="end"><tspan fill="${pal.add}">+${f.additions}</tspan> <tspan fill="${pal.del}">-${f.deletions}</tspan></text></g>`)
+    .map((f, i) => `<g class="fr"><text class="lbl" x="${L.files.x}" y="${L.files.y + i * 46}">${esc(cutLeft(f.filename, L.files.chars))}</text><text class="lbl" x="${L.files.end}" y="${L.files.y + i * 46}" text-anchor="end"><tspan fill="${pal.add}">+${f.additions}</tspan> <tspan fill="${pal.del}">-${f.deletions}</tspan></text></g>`)
     .join('');
-  const why = a.why ? cut(a.why, WHY_CHARS) : '';
-  const word = a.merged ? { x: 1620, y: 880 } : { x: 1500, y: 490 };
+  const why = a.why ? cut(a.why, L.why.chars) : '';
+  const word = a.merged ? L.word.merged : L.word.open;
+  const meta = `${a.changedFiles} ${a.changedFiles === 1 ? 'file' : 'files'} &#183; ${a.commitCount} ${a.commitCount === 1 ? 'commit' : 'commits'}`;
   const css = `
-  svg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  svg { position: absolute; left: 0; top: 0; width: ${L.w}px; height: ${L.h}px; }
   .lbl { font: 500 22px ${MONO}; fill: ${pal.muted}; letter-spacing: 3px; }
-  .ttl { font: 700 84px ${display}; letter-spacing: -2px; }
+  .ttl { font: 700 ${L.title.size}px ${display}; letter-spacing: -2px; }
   .big { font: 800 64px ${MONO}; letter-spacing: -2px; }
   `;
-  const body = `<div class="fit"><svg viewBox="0 0 1920 1080">
-  <defs><filter id="glow" filterUnits="userSpaceOnUse" x="-100" y="-100" width="2120" height="1280"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  const body = `<div class="fit"><svg viewBox="0 0 ${L.w} ${L.h}">
+  <defs><filter id="glow" filterUnits="userSpaceOnUse" x="-100" y="-100" width="${L.w + 200}" height="${L.h + 200}"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   <radialGradient id="flash"><stop offset="0" stop-color="${pal.light ? pal.accent : pal.text}"/><stop offset=".25" stop-color="${pal.accent}" stop-opacity=".9"/><stop offset="1" stop-color="${pal.accent}" stop-opacity="0"/></radialGradient></defs>
   <g id="cam">
-  <path id="mA" d="M -20 760 L 300 760" stroke="${pal.text}" stroke-width="2.2" fill="none" filter="url(#glow)"/>
-  <path id="mM" d="M 300 760 L 1620 760" stroke="${pal.text}" stroke-width="1.4" fill="none" opacity=".28"/>
-  <path id="mB" d="M 1620 760 L 1940 760" stroke="${pal.text}" stroke-width="2.2" fill="none" filter="url(#glow)" opacity="${a.merged ? 1 : 0.28}"/>
-  <path id="br" d="${a.merged ? MERGED_PATH : OPEN_PATH}" stroke="${pal.accent}" stroke-width="3" fill="none" filter="url(#glow)"/>
+  <path id="mA" d="${L.main[0]}" stroke="${pal.text}" stroke-width="2.2" fill="none" filter="url(#glow)"/>
+  <path id="mM" d="${L.main[1]}" stroke="${pal.text}" stroke-width="1.4" fill="none" opacity=".28"/>
+  <path id="mB" d="${L.main[2]}" stroke="${pal.text}" stroke-width="2.2" fill="none" filter="url(#glow)" opacity="${a.merged ? 1 : 0.28}"/>
+  <path id="br" d="${a.merged ? L.merged : L.open}" stroke="${pal.accent}" stroke-width="3" fill="none" filter="url(#glow)"/>
   <g id="nodes"></g>
-  <text class="lbl" x="60" y="805">main</text>
-  <text class="lbl" id="blbl" x="600" y="505">${esc(a.repoFull)} #${a.ref.number} &#183; ${esc(a.author)}</text>
-  <text class="ttl" id="ttl" x="160" y="${title.length > 2 ? 190 : 230}" fill="${pal.text}" fill-opacity="0" stroke="${pal.text}" stroke-width="1.4">${ttl}</text>
-  <text class="big" id="st" x="600" y="680" fill="${pal.text}"><tspan fill="${pal.add}">+${a.additions}</tspan> <tspan fill="${pal.del}">&#8722;${a.deletions}</tspan><tspan class="lbl" dx="30">${a.changedFiles} ${a.changedFiles === 1 ? 'file' : 'files'} &#183; ${a.commitCount} ${a.commitCount === 1 ? 'commit' : 'commits'}</tspan></text>
+  <text class="lbl" x="${L.mainLbl[0]}" y="${L.mainLbl[1]}">main</text>
+  <text class="lbl" id="blbl" x="${L.blbl[0]}" y="${L.blbl[1]}">${esc(a.repoFull)} #${a.ref.number} &#183; ${esc(a.author)}</text>
+  <text class="ttl" id="ttl" x="${L.title.x}" y="${title.length > 2 ? L.title.y3 : L.title.y}" fill="${pal.text}" fill-opacity="0" stroke="${pal.text}" stroke-width="1.4">${ttl}</text>
+  <g id="st"><text class="big" x="${L.stats[0]}" y="${L.stats[1]}" fill="${pal.text}"><tspan fill="${pal.add}">+${a.additions}</tspan> <tspan fill="${pal.del}">&#8722;${a.deletions}</tspan>${L.meta ? '' : `<tspan class="lbl" dx="30">${meta}</tspan>`}</text>${L.meta ? `<text class="lbl" x="${L.meta[0]}" y="${L.meta[1]}">${meta}</text>` : ''}</g>
   ${files}
   <circle id="fl" r="0" fill="url(#flash)"/>
-  <text class="big" id="mg" x="${word.x}" y="${word.y}" text-anchor="middle" fill="${pal.accent}">${esc(stateWord(a).toUpperCase())}</text>
-  <text class="lbl" id="why" x="1860" y="960" text-anchor="end">${esc(why)}</text>
+  <text class="big" id="mg" x="${word[0]}" y="${word[1]}" text-anchor="${L.word.anchor}" fill="${pal.accent}">${esc(stateWord(a).toUpperCase())}</text>
+  <text class="lbl" id="why" x="${L.why.x}" y="${L.why.y}" text-anchor="${L.why.anchor}">${esc(why)}</text>
   <circle id="tip" r="9" fill="${pal.text}" filter="url(#glow)"/>
   <circle id="pulse" r="12" fill="${pal.accent}" filter="url(#glow)" opacity="0"/>
   </g></svg></div>`;

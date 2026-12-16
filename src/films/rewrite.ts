@@ -68,10 +68,7 @@ function fold(l: DiffLine): DiffLine[] {
 export const REWRITE_CUES: CueTime[] = [[2, 2900], [0, 12500], [1, 14600], [4, 16000]];
 
 const JS = `
-  var P = DATA.hunk, T_DOTS = 11000;
-  var FS = 34, LH = 56, CODEF = '500 ' + FS + 'px ' + FM;
-  cx.font = CODEF;
-  var CW = cx.measureText('M').width;
+  var P = DATA.hunk, T_DOTS = 11000, PORT = H > W;
   function toks(lines) {
     var out = [];
     lines.forEach(function (l, li) {
@@ -91,6 +88,13 @@ const JS = `
   })();
   var maxCols = 1, rows = 1;
   if (P) { P.before.concat(P.after).forEach(function (l) { maxCols = Math.max(maxCols, l.text.length); }); rows = Math.max(P.before.length, P.after.length); }
+  // the code is set as large as the stage allows: 34px on a wide stage, smaller on a narrow one
+  var FS = 34;
+  cx.font = '500 34px ' + FM;
+  if (maxCols * cx.measureText('M').width > W - 200) FS = Math.max(15, Math.floor(34 * (W - 200) / (maxCols * cx.measureText('M').width)));
+  var LH = Math.round(FS * 1.65), CODEF = '500 ' + FS + 'px ' + FM;
+  cx.font = CODEF;
+  var CW = cx.measureText('M').width;
   var SPAN = maxCols * CW, X0 = (W - SPAN) / 2 + 20, Y0 = (H - rows * LH) / 2 + 30;
   function px(t) { return X0 + t.col * CW; }
   function py(t) { return Y0 + t.line * LH; }
@@ -102,11 +106,13 @@ const JS = `
       births.push({ sx: src.x + src.vx * .45, sy: src.y + src.vy * .45, tx: x + R() * CW, ty: y - FS * .75 + R() * FS, d: 5600 + (x - X0) / SPAN * 800 + R() * 100 }); } } });
   // headline: sample the title drawn offscreen into target points
   var TFS = 96, TL;
-  cx.font = '800 ' + TFS + 'px ' + FD; TL = wrap(cx, DATA.title, 1560);
-  if (TL.length > 3) { TFS = 72; cx.font = '800 ' + TFS + 'px ' + FD; TL = wrap(cx, DATA.title, 1600); }
+  cx.font = '800 ' + TFS + 'px ' + FD; TL = wrap(cx, DATA.title, W * .82);
+  if (TL.length > 3) { TFS = 72; cx.font = '800 ' + TFS + 'px ' + FD; TL = wrap(cx, DATA.title, W * .84); }
   if (TL.length > 4) { TL = TL.slice(0, 4); TL[3] = TL[3].replace(/\\s*\\S*$/, '') + '\\u2026'; }
   var TLH = TFS * 1.08, TY0 = H / 2 - (TL.length - 1) * TLH / 2 - 40;
-  var SHIFT = Math.min(0, 560 - (TY0 + (TL.length - 1) * TLH));
+  // the numbers sit below the title: one row of four on a wide stage, two rows of two on a tall one
+  var STAT_Y = PORT ? H / 2 + 150 : 750, WHY_Y = STAT_Y + (PORT ? 330 : 150);
+  var SHIFT = Math.min(0, STAT_Y - 190 - (TY0 + (TL.length - 1) * TLH));
   var TF = '800 ' + TFS + 'px ' + FD;
   var off = document.createElement('canvas'); off.width = W; off.height = H;
   var oc = off.getContext('2d'); oc.font = TF; oc.fillStyle = '#fff';
@@ -116,7 +122,7 @@ const JS = `
   var srcChars = [];
   A.forEach(function (t) { for (var c = 0; c < t.s.length; c++) srcChars.push([px(t) + c * CW + CW / 2, py(t) - FS * .3]); });
   var R2 = rng(SEED ^ 0x5bd1e995), dust = !srcChars.length;
-  if (dust) for (var q = 0; q < 400; q++) srcChars.push([W / 2 + (R2() - .5) * 1500, H / 2 + (R2() - .5) * 600]);
+  if (dust) for (var q = 0; q < 400; q++) srcChars.push([W / 2 + (R2() - .5) * W * .78, H / 2 + (R2() - .5) * H * .55]);
   var dots = pts.map(function (p) { var s = srcChars[(R2() * srcChars.length) | 0];
     return { sx: s[0], sy: s[1], tx: p[0], ty: p[1], cx: lerp(s[0], p[0], .5) + (R2() - .5) * 700, cy: lerp(s[1], p[1], .5) + (R2() - .5) * 500, d: T_DOTS + (s[0] / W) * 600 + R2() * 200 }; });
   var CTX = mix(C.muted, C.bg, .25), SETTLED = mix(C.add, C.text, .7);
@@ -198,14 +204,14 @@ const JS = `
       cx.fillRect(W / 2 - rw / 2, last + 52, rw, 3); cx.shadowBlur = 0; }
     // the numbers, then the reason
     var cells = [['+' + DATA.add, 'lines added', C.add], ['\\u2212' + DATA.del, 'removed', C.del], [String(DATA.files), DATA.files === 1 ? 'file' : 'files', C.text], [String(DATA.commits), DATA.commits === 1 ? 'commit' : 'commits', C.text]];
-    var cwid = 300, cx0 = W / 2 - cells.length * cwid / 2;
+    var perRow = PORT ? 2 : 4, cwid = PORT ? 400 : 300, cx0 = W / 2 - perRow * cwid / 2;
     cells.forEach(function (c, k) { var u = outExpo(prog(t, 14600 + k * 130, 900)); if (u <= 0) return;
-      var x = cx0 + k * cwid + cwid / 2; cx.globalAlpha = clamp(u);
-      cx.font = '800 92px ' + FD; cx.fillStyle = c[2]; cx.fillText(c[0], x - cx.measureText(c[0]).width / 2, 750 + (1 - u) * 40);
-      cx.font = '500 20px ' + FM; cx.fillStyle = C.muted; cx.fillText(c[1].toUpperCase(), x - cx.measureText(c[1].toUpperCase()).width / 2, 792 + (1 - u) * 40); });
+      var x = cx0 + (k % perRow) * cwid + cwid / 2, y = STAT_Y + Math.floor(k / perRow) * 160; cx.globalAlpha = clamp(u);
+      cx.font = '800 92px ' + FD; cx.fillStyle = c[2]; cx.fillText(c[0], x - cx.measureText(c[0]).width / 2, y + (1 - u) * 40);
+      cx.font = '500 20px ' + FM; cx.fillStyle = C.muted; cx.fillText(c[1].toUpperCase(), x - cx.measureText(c[1].toUpperCase()).width / 2, y + 42 + (1 - u) * 40); });
     var wy = outCubic(prog(t, 16000, 800));
     if (wy > 0 && DATA.why) { cx.globalAlpha = wy; cx.font = '600 38px ' + FD; cx.fillStyle = C.accent;
-      wrap(cx, DATA.why, 1400).slice(0, 2).forEach(function (s, k) { cx.fillText(s, (W - cx.measureText(s).width) / 2, 900 + k * 48 + (1 - wy) * 16); }); }
+      wrap(cx, DATA.why, Math.min(1400, W - 160)).slice(0, PORT ? 3 : 2).forEach(function (s, k) { cx.fillText(s, (W - cx.measureText(s).width) / 2, WHY_Y + k * 48 + (1 - wy) * 16); }); }
     cx.globalAlpha = 1;
   }
 `;

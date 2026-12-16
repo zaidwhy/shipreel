@@ -7,6 +7,14 @@ import { DEFAULT_THEME, luminance, type Theme } from '../theme.js';
 export const FILM_CLOCK_MS = 20000;
 export const DESIGN_W = 1920;
 export const DESIGN_H = 1080;
+const PORTRAIT_RATIO = 1.2;
+
+// Films are composed on one of two stages: 1920x1080, or 1080x1920 when the frame is tall
+// (9:16 or 4:5), so a phone gets a layout made for it rather than a shrunken wide one.
+export function stageSize(width: number, height: number): { w: number; h: number; portrait: boolean } {
+  const portrait = height >= width * PORTRAIT_RATIO;
+  return portrait ? { w: DESIGN_H, h: DESIGN_W, portrait } : { w: DESIGN_W, h: DESIGN_H, portrait };
+}
 
 const SYSTEM = '"Segoe UI Variable Display", -apple-system, "Segoe UI", system-ui, Roboto, sans-serif';
 export const MONO = '"JetBrains Mono", "Cascadia Code", "SF Mono", ui-monospace, Consolas, monospace';
@@ -140,45 +148,14 @@ export interface FilmPageOpts {
   markAt?: number; // when the wordmark fades in, on the 20s clock
 }
 
-// A tall frame fits the 16:9 film into a band across the middle. The space above and below
-// carries the PR as text, the way a landscape clip is reposted to a vertical feed, so a phone
-// viewer reads what the film is about at a size that holds up. Wide and square frames have none.
-const PORTRAIT_RATIO = 1.2;
-const BAND_MIN = 0.12; // bands thinner than this share of the height stay empty
-
-function portraitBands(o: FilmPageOpts, stageTop: number, stageBottom: number): { css: string; html: string } | null {
-  if (o.height < o.width * PORTRAIT_RATIO || stageTop < o.height * BAND_MIN) return null;
-  const a = o.a;
-  const u = o.width / 1080; // band type is sized to the frame width
-  const px = (n: number) => `${Math.round(n * u)}px`;
-  const css = `
-  .vband { position: absolute; left: 0; width: ${o.width}px; padding: 0 ${px(72)}; display: flex; flex-direction: column; gap: ${px(22)};
-    background: ${o.pal.bg}; z-index: 30; }
-  .vband > * { opacity: var(--o, 0); }
-  .vtop { top: 0; height: ${stageTop}px; justify-content: flex-end; padding-bottom: ${px(56)}; }
-  .vbot { top: ${stageBottom}px; height: ${o.height - stageBottom}px; justify-content: flex-start; padding-top: ${px(56)}; }
-  .vkick { font: 700 ${px(26)} ${MONO}; letter-spacing: ${px(5)}; color: ${o.pal.accent}; text-transform: uppercase; }
-  .vtitle { font-size: ${px(a.whatSentence.length > 70 ? 58 : 72)}; font-weight: 800; letter-spacing: -0.02em; line-height: 1.06;
-    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-  .vnum { font: 800 ${px(96)} ${MONO}; letter-spacing: -0.04em; line-height: 1; white-space: nowrap; }
-  .vnum .p { color: ${o.pal.add}; } .vnum .m { color: ${o.pal.del}; }
-  .vmeta { font: 500 ${px(26)} ${MONO}; color: ${o.pal.muted}; letter-spacing: ${px(2)}; }
-  .vwhy { font-size: ${px(40)}; font-weight: 600; line-height: 1.25; color: ${o.pal.text};
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }`;
-  const files = `${a.changedFiles} ${a.changedFiles === 1 ? 'FILE' : 'FILES'} &middot; ${a.commitCount} ${a.commitCount === 1 ? 'COMMIT' : 'COMMITS'} &middot; ${esc(stateWord(a).toUpperCase())}`;
-  const html = `<div class="vband vtop"><div class="vkick">${esc(a.repoFull)} #${a.ref.number}</div><div class="vtitle">${esc(a.whatSentence)}</div></div>
-<div class="vband vbot"><div class="vnum"><span class="p">+${a.additions}</span> <span class="m">&minus;${a.deletions}</span></div><div class="vmeta">${files}</div>${a.why ? `<div class="vwhy">${esc(a.why)}</div>` : ''}</div>`;
-  return { css, html };
-}
-
 export function filmPage(o: FilmPageOpts): string {
-  const k = Math.min(o.width / DESIGN_W, o.height / DESIGN_H);
-  const ox = (o.width - DESIGN_W * k) / 2;
-  const oy = (o.height - DESIGN_H * k) / 2;
-  const bands = portraitBands(o, Math.floor(oy), Math.ceil(oy + DESIGN_H * k));
+  const st = stageSize(o.width, o.height);
+  const k = Math.min(o.width / st.w, o.height / st.h);
+  const ox = (o.width - st.w * k) / 2;
+  const oy = (o.height - st.h * k) / 2;
   const display = displayStack(o.theme);
   const rt = {
-    W: DESIGN_W, H: DESIGN_H, VW: o.width, VH: o.height, K: k, OX: ox, OY: oy,
+    W: st.w, H: st.h, VW: o.width, VH: o.height, K: k, OX: ox, OY: oy,
     CLOCK: FILM_CLOCK_MS, DUR: o.durationMs, SEED: seedOf(o.a), MARK: o.markAt ?? 17200,
     C: o.pal, FD: display, FM: MONO,
   };
@@ -192,18 +169,17 @@ export function filmPage(o: FilmPageOpts): string {
   html, body { width: ${o.width}px; height: ${o.height}px; overflow: hidden; background: ${o.pal.bg}; }
   body { font-family: ${display}; color: ${o.pal.text}; -webkit-font-smoothing: antialiased; }
   #cv { position: absolute; left: 0; top: 0; width: ${o.width}px; height: ${o.height}px; }
-  .fit { position: absolute; left: ${ox}px; top: ${oy}px; width: ${DESIGN_W}px; height: ${DESIGN_H}px;
+  .fit { position: absolute; left: ${ox}px; top: ${oy}px; width: ${st.w}px; height: ${st.h}px;
     transform: scale(${k}); transform-origin: 0 0; overflow: hidden; }
   .mark { position: absolute; right: ${Math.round(56 * k + ox)}px; bottom: ${Math.round(44 * k + oy)}px; font: 700 ${Math.round(18 * k)}px ${MONO};
     letter-spacing: ${(5 * k).toFixed(1)}px; color: ${o.pal.muted}; opacity: 0; z-index: 40; }
   .grain { position: absolute; inset: -128px; pointer-events: none; opacity: ${o.pal.light ? 0.04 : 0.06}; z-index: 50;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='256' height='256' filter='url(%23n)'/></svg>"); }
-  ${o.css ?? ''}${bands?.css ?? ''}
+  ${o.css ?? ''}
 </style>
 </head>
 <body class="s-${o.style}">
 ${o.body ?? '<canvas id="cv"></canvas>'}
-${bands?.html ?? ''}
 <div class="mark">${esc(o.theme.wordmark)}</div>
 <div class="grain"></div>
 <script>
@@ -235,12 +211,10 @@ ${bands?.html ?? ''}
 ${o.js}
 
   var mark = document.querySelector('.mark'), grain = document.querySelector('.grain');
-  var vtop = document.querySelector('.vtop'), vbot = document.querySelector('.vbot');
   function seek(ms) {
     var t = ms * RT.CLOCK / RT.DUR;
     draw(t);
     mark.style.opacity = outCubic(prog(t, RT.MARK, 700)) * 0.9;
-    if (vtop) { vtop.style.setProperty('--o', outCubic(prog(t, 300, 900))); vbot.style.setProperty('--o', outCubic(prog(t, 2400, 900))); }
     var f = Math.floor(ms / 1000 * 24);
     grain.style.transform = 'translate(' + ((f * 73) % 128) + 'px,' + ((f * 151) % 128) + 'px)';
   }

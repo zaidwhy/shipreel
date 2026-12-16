@@ -46,8 +46,10 @@ const JS = `
   function centre(id) { var e = document.getElementById(id); return e ? [700 - (e.offsetLeft + e.offsetWidth / 2), 950 - (e.offsetTop + e.offsetHeight / 2)] : [0, 0]; }
   var hd = centre('head'), ph = centre('photo'), bx = centre('cols');
   // [t, scale, x, y, roll, tilt]: the camera reads the page top to bottom, then steps back
-  var KF = [[0, .05, 0, 0, -900, 0], [2400, .5, 0, 0, -4, 0], [3400, .5, 0, 0, -4, 0], [6000, 1.12, hd[0], hd[1], -2, 0], [7400, 1.12, hd[0], hd[1], -2, 0],
-    [10000, 1.0, ph[0], ph[1], -1, 0], [11400, 1.0, ph[0], ph[1], -1, 0], [13200, 1.05, bx[0], Math.max(bx[1], -560), -1.5, 0], [14600, .54, 0, -20, -3, 9], [20000, .57, 0, -20, -3, 9]];
+  // a tall stage sees the whole page sooner and reads it closer to the page's own width
+  var Z = H > W ? [.05, .7, .82, .78, .8, .68, .71] : [.05, .5, 1.12, 1.0, 1.05, .54, .57];
+  var KF = [[0, Z[0], 0, 0, -900, 0], [2400, Z[1], 0, 0, -4, 0], [3400, Z[1], 0, 0, -4, 0], [6000, Z[2], hd[0], hd[1], -2, 0], [7400, Z[2], hd[0], hd[1], -2, 0],
+    [10000, Z[3], ph[0], ph[1], -1, 0], [11400, Z[3], ph[0], ph[1], -1, 0], [13200, Z[4], bx[0], Math.max(bx[1], -560), -1.5, 0], [14600, Z[5], 0, -20, -3, 9], [20000, Z[6], 0, -20, -3, 9]];
   function at(t, i) {
     if (t <= KF[0][0]) return KF[0][i];
     for (var k = 1; k < KF.length; k++) if (t <= KF[k][0]) { var p = (t - KF[k - 1][0]) / (KF[k][0] - KF[k - 1][0]); return lerp(KF[k - 1][i], KF[k][i], k === 1 ? outCubic(p) : ease(p)); }
