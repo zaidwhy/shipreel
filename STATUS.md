@@ -202,3 +202,5 @@ HyperFrames is available on this machine but is not required. The render step is
   version; landscape frames of all seven unchanged; no page errors.
 - Remote branches `smarter-picks`, `highlights`, `power` deleted (an in-memory merge of `power`
   into master added nothing but my own deliberate changes).
+- Light brand theme checked on all seven portrait layouts (frames at 8 s and 17.5 s): text and
+  lines read on the light ground; the code cards in `onetake` and `depth` stay dark by design.
