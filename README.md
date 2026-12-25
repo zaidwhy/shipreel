@@ -289,5 +289,8 @@ Everything above runs end-to-end today, verified against real public PRs. The re
 
 - The `/files` endpoint omits the `patch` for binary files and very large diffs; when the signature hunk has no patch, beat 3 shows a graceful fallback.
 - Avatars are fetched over the network at render time; with no network the author chip simply shows the handle.
-- Cross-repo issue links (`owner/repo#N`) are not resolved; only same-repo `#N` references are detected.
 - The PR files list is capped at 300 files.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

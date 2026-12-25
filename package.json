@@ -2,6 +2,11 @@
   "name": "shipreel",
   "version": "0.1.0",
   "description": "Turn a GitHub pull request into a short, silent explainer video. No LLM, no clone.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zaidwhy/shipreel.git"
+  },
   "type": "module",
   "bin": {
     "shipreel": "dist/index.js"
