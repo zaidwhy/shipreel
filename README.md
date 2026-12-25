@@ -8,6 +8,8 @@ shipreel https://github.com/sindresorhus/ky/pull/881 --out demo.mp4
 
 No clone. No LLM. No voiceover. ShipReel reads the PR through the GitHub REST API, works out what the change *is* from its shape, fills a kinetic-type HTML scene, and renders it to MP4.
 
+[Watch the 20 second video it made for that pull request](https://github.com/zaidwhy/shipreel/releases/download/v0.1.0/demo.mp4) (4 MB).
+
 ## What it produces
 
 A 20 second, five-beat clip (720p to 4K, see Quality):
@@ -34,7 +36,7 @@ npm test        # builds, then runs the offline tests
 ```
 
 Requirements:
-- **Node 18+**
+- **Node 22.12+** (what `puppeteer-core` 26 requires)
 - **ffmpeg** on `PATH` (for the MP4 step)
 - **Chrome / Chromium / Edge** installed (for the render step). ShipReel uses `puppeteer-core` and drives a browser you already have - it downloads nothing. Point it at a specific binary with `PUPPETEER_EXECUTABLE_PATH` if auto-detection misses.
 
