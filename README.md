@@ -1,14 +1,18 @@
 # ShipReel
 
-Turn a GitHub pull request into a short, silent explainer video - from the command line, in one pass.
+Turn a GitHub pull request into a 20 second silent video that shows what changed and why.
+
+[![Four frames from a ShipReel video: the pull request's title, its size, the fix as before and after code, and the issue it closes](.github/demo.webp)](https://github.com/zaidwhy/shipreel/releases/download/v0.1.0/demo.mp4)
+
+Those are four frames from the video of [sindresorhus/ky#881](https://github.com/sindresorhus/ky/pull/881)
+([watch it](https://github.com/zaidwhy/shipreel/releases/download/v0.1.0/demo.mp4), 4 MB). One command made it:
 
 ```
 shipreel https://github.com/sindresorhus/ky/pull/881 --out demo.mp4
 ```
 
-No clone. No LLM. No voiceover. ShipReel reads the PR through the GitHub REST API, works out what the change *is* from its shape, fills a kinetic-type HTML scene, and renders it to MP4.
-
-[Watch the 20 second video it made for that pull request](https://github.com/zaidwhy/shipreel/releases/download/v0.1.0/demo.mp4) (4 MB).
+ShipReel reads the PR through the GitHub REST API, without cloning the repo. Written rules, not a language model, decide
+which lines best explain the change, so the same PR always gives the same video and `--explain` can say why it chose them.
 
 ## What it produces
 
@@ -33,6 +37,7 @@ The scene is silent and caption-only by design. The template (accent colour + la
 npm install
 npm run build
 npm test        # builds, then runs the offline tests
+npm link        # optional: puts the `shipreel` command on your PATH
 ```
 
 Requirements:
@@ -43,6 +48,8 @@ Requirements:
 A GitHub token is optional. ShipReel uses `GITHUB_TOKEN` / `GH_TOKEN` if set, otherwise falls back to `gh auth token`, otherwise runs unauthenticated (fine for public PRs, just a lower rate limit).
 
 ## Usage
+
+`node dist/index.js` and, after `npm link`, `shipreel` are the same command.
 
 ```bash
 # Full run: analyse + render the MP4
@@ -267,7 +274,7 @@ warning and falls back to the default.
 ```
 src/
   index.ts      CLI + argument parsing
-  github.ts     Octokit fetch (3 endpoints, token resolution)
+  github.ts     Octokit fetch (4 endpoints, token resolution)
   diff.ts       unified-diff parsing + signature-hunk scoring
   classify.ts   file kinds (source/test/docs/config/noise) + PR-title words
   insights.ts   new / changed / removed declarations, tests added, breaking changes
@@ -285,11 +292,12 @@ src/
 
 ## Status
 
-Everything above runs end-to-end today, verified against real public PRs. The render path uses puppeteer + ffmpeg; HyperFrames is not required. See `STATUS.md` for the exact verified / not-verified breakdown.
+Version 0.1.0, not on npm. The tests run on Linux and Windows for every push; macOS is untested. [`STATUS.md`](STATUS.md) says what
+was checked on real pull requests, when, and what was not.
 
 ## Limitations
 
-- The `/files` endpoint omits the `patch` for binary files and very large diffs; when the signature hunk has no patch, beat 3 shows a graceful fallback.
+- The `/files` endpoint omits the `patch` for binary files and very large diffs; when no file has one, beat 3 says so instead of showing code.
 - Avatars are fetched over the network at render time; with no network the author chip simply shows the handle.
 - The PR files list is capped at 300 files.
 

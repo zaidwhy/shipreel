@@ -1,8 +1,15 @@
-# ShipReel v1 - honest status
+# What was checked, and when
 
-Date: 2026-12-09. Everything here was run, not assumed.
+Where v0.1.0 stands (2026-12-26):
 
-## Verified end-to-end
+- `npm test`: 82 of 82, on Linux and Windows with Node 22 and 24 for every push.
+- A clean clone followed the README to a finished 1080p video of ky#881.
+- Not checked: macOS, a repo that has its own `.shipreel.json`, how the video looks after a social site re-encodes it, and
+  light themes with the `terminal` and `poster` looks.
+
+The rest is a log. Each entry says what was true on its date, and later entries replace earlier ones.
+
+## 2026-12-09 first version
 
 The fetch (Octokit, three endpoints, no clone) works against real public PRs. From the fetched
 data, ShipReel prints a full analysis JSON: title, human sentence, author, diffstat, language
@@ -23,21 +30,12 @@ The HTML scene (one template, five beats, self-contained) renders in headless Ch
 render step produced a real file: `demo.mp4`, h264, 1920x1080, 20.0s, 600 frames, ~571 KB, from
 ky#881. One frame per beat was extracted with ffmpeg and visually checked.
 
-## Nothing is stubbed
-
-All three priorities from the brief are implemented and verified: the fetch + signature-hunk +
-template logic, one HTML template that renders, and the render-to-MP4 step producing a real file.
-
-## Known limitations (scoped out of v1, not bugs)
+### Known limits
 
 Binary and very large files have no `patch` in the API response, so the signature hunk falls back
-gracefully when there is nothing to show. The files list is capped at 300. Avatars are fetched over the network at render
+to a short message when there is nothing to show. The files list is capped at 300. Avatars are fetched over the network at render
 time; without network the author chip shows just the handle.
 
-## HyperFrames
-
-HyperFrames is available on this machine but is not required. The render step is puppeteer-core
-(driving a Chrome you already have) plus ffmpeg, which is self-contained and downloads nothing.
 
 ## 2026-12-13 polish
 
@@ -49,7 +47,6 @@ HyperFrames is available on this machine but is not required. The render step is
   over body wording, so a `refactor:` PR whose body says "closes #12" stays a refactor.
 - Tests: `npm test` builds and runs 10 offline tests (issue links, why line, template choice,
   title sentence, signature hunk). No network needed.
-- Not decided: license and whether to publish on github.com/zaidwhy (Zaid's call).
 
 ## 2026-12-15 themes
 
